@@ -8,3 +8,28 @@ export const yearRange = (p) => (p.yearFrom === p.yearTo ? `${p.yearFrom}` : `${
 
 export const formatDate = (d) =>
     new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+// Order status as shown to people (the API uses pending | shipped | completed | cancelled).
+export const ORDER_STATUS_LABELS = {
+    pending: 'Processing',
+    shipped: 'Shipped',
+    completed: 'Completed',
+    cancelled: 'Cancelled',
+};
+export const orderStatusLabel = (s) => ORDER_STATUS_LABELS[s] ?? s;
+
+// "PM-" + the last 6 characters of the id, e.g. PM-3F9A1C.
+export const orderNumber = (id) => `PM-${String(id).slice(-6).toUpperCase()}`;
+
+export const formatDateTime = (d) =>
+    new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+// Same rule as the server: at least 8 characters (counted as characters, not bytes), nothing else required.
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+export function passwordProblem(password) {
+    const length = [...password].length;
+    if (length < PASSWORD_MIN_LENGTH) return `Use at least ${PASSWORD_MIN_LENGTH} characters`;
+    if (length > PASSWORD_MAX_LENGTH) return `Use at most ${PASSWORD_MAX_LENGTH} characters`;
+    return '';
+}

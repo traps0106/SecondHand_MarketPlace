@@ -1,0 +1,60 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { addToCart } from '../../api/cart';
+import { getWishlist, unsaveItem } from '../../api/wishlist';
+import { formatBHD, yearRange } from '../../utils/format';
+
+export default function Wishlist() {
+    const [list, setList] = useState(null);
+    const [message, setMessage] = useState(null);
+
+    useEffect(() => {
+        getWishlist().then(setList).catch((e) => setMessage({ ok: false, text: e.message }));
+    }, []);
+
+    const remove = async (id) => {
+        try {
+            setList(await unsaveItem(id));
+        } catch (e) {
+            setMessage({ ok: false, text: e.message });
+        }
+    };
+
+    const moveToCart = async (part) => {
+        try {
+            await addToCart(part.id, 1);
+            setMessage({ ok: true, text: `Added ${part.name} to your cart.` });
+        } catch (e) {
+            setMessage({ ok: false, text: e.message });
+        }
+    };
+
+    if (!list) return message ? <div className="banner" role="alert">{message.text}</div> : <p>Loading saved items…</p>;
+
+    return (
+        <div>
+            <h2 className="page-heading">Saved items</h2>
+            {message && (
+                <div className={`banner ${message.ok ? 'banner-success' : ''}`} role={message.ok ? 'status' : 'alert'}>
+                    {message.text} {message.ok && <Link to="/cart" className="text-link">View cart</Link>}
+                </div>
+            )}
+
+            {list.items.length === 0 ? (
+                <p>Nothing saved yet. <Link to="/browse" className="text-link">Browse parts</Link> and press “Save” on the ones you like.</p>
+            ) : (
+                list.items.map(({ part }) => (
+                    <section className="card" key={part.id} aria-label={part.name}>
+                        <h3 className="card-title"><Link to={`/parts/${part.id}`} className="text-link">{part.name}</Link></h3>
+                        <p className="summary-line">{yearRange(part)} · {part.make} {part.model} · Seller: {part.seller}</p>
+                        <p className="summary-line">{formatBHD(part.price)} · {part.stock > 0 ? `${part.stock} in stock` : 'Currently unavailable'}</p>
+                        <div className="inline-actions">
+                            <button type="button" className="btn-primary" disabled={part.stock < 1} onClick={() => moveToCart(part)}>Add to cart</button>
+                            <button type="button" className="btn-secondary" onClick={() => remove(part.id)}>Remove</button>
+                        </div>
+                    </section>
+                ))
+            )}
+        </div>
+    );
+}

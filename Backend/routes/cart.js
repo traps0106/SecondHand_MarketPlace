@@ -1,17 +1,13 @@
 import { Router } from "express";
 import { getDB } from "../config/db.js";
+import { requireUser } from "../middleware/currentUser.js";
 import { findParts, findPartById, toObjectId } from "../utils/listings.js";
 
 const router = Router();
 
-// No real auth yet: the frontend sends a per-browser id in X-User-Id.
-// Swap this middleware for real session/JWT auth later; routes only use req.userId.
-router.use((req, res, next) => {
-    const id = req.get("x-user-id");
-    if (!id || id.length > 100) {
-        return res.status(401).json({ error: "Missing X-User-Id header" });
-    }
-    req.userId = id;
+// The cart belongs to the signed-in account (JWT); routes only use req.userId.
+router.use(requireUser, (req, res, next) => {
+    req.userId = req.user.id;
     next();
 });
 
@@ -68,6 +64,7 @@ router.post("/items", async (req, res) => {
 
     const part = await findPartById(listingId.toString());
     if (!part) return res.status(404).json({ error: "Listing not found" });
+    if (part.sellerId === req.user.id) return res.status(403).json({ error: "You cannot buy your own listing" });
     if (part.stock < 1) return res.status(409).json({ error: "Part is out of stock" });
 
     const cart = await carts().findOne({ userId: req.userId });

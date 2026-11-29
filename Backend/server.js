@@ -2,6 +2,9 @@ import dotenv from "dotenv";
 import app from "./app.js";
 import { connectDB, getDB } from "./config/db.js";
 import { getJwtSecret } from "./config/auth.js";
+import { ensureOrderIndexes } from "./repositories/orders.js";
+import { ensurePasswordResetIndexes } from "./repositories/passwordResets.js";
+import { ensureWishlistIndexes } from "./repositories/wishlist.js";
 import { ensureSellerListingIndexes } from "./repositories/sellerListings.js";
 
 dotenv.config();
@@ -16,6 +19,9 @@ async function startServer() {
 
         await getDB().collection("carts").createIndex({ userId: 1 }, { unique: true });
         await ensureSellerListingIndexes();
+        await ensureOrderIndexes();
+        await ensureWishlistIndexes();
+        await ensurePasswordResetIndexes();
 
         app.listen(PORT, () => {
             console.log(`Server running on port ${PORT}`);

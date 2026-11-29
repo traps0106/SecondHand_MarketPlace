@@ -1,188 +1,138 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { listSoldOrders, setOrderStatus } from '../../api/orders';
+import OrderDetail, { StatusBadge } from '../../components/OrderTracking';
+import { formatDate, orderNumber } from '../../utils/format';
 
-import React, { useState } from 'react';
-
+// Seller side: orders for my parts, with fulfilment (ship, complete, cancel).
 export default function SoldItems() {
-    const orders = [
-        {
-            id: 'PM-1042',
-            date: '02 Nov 2026',
-            buyer: 'BuyerName',
-            part: 'Toyota Corolla alternator',
-            vehicle: '2014–2018',
-            condition: 'Used',
-            qty: 1,
-            status: 'Processing',
-            seller: 'UserName',
-        },
-        {
-            id: 'PM-1031',
-            date: '29 Oct 2026',
-            buyer: 'BuyerName',
-            part: 'Honda Civic headlamp · left',
-            vehicle: '2016–2020',
-            condition: 'Used',
-            qty: 1,
-            status: 'Completed',
-            seller: 'UserName',
-        },
-        {
-            id: 'PM-1018',
-            date: '23 Oct 2026',
-            buyer: 'BuyerName',
-            part: 'BMW E90 side mirror · right',
-            vehicle: '2005–2011',
-            condition: 'Used',
-            qty: 2,
-            status: 'Cancelled',
-            seller: 'UserName',
-        },
-    ];
+    const [orders, setOrders] = useState(null);
+    const [error, setError] = useState('');
+    const [search, setSearch] = useState('');
+    const [status, setStatus] = useState('all');
+    const [selectedId, setSelectedId] = useState(null);
+    const [busy, setBusy] = useState(false);
 
-    const [selectedOrder, setSelectedOrder] = useState(orders[0]);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState('All statuses');
+    useEffect(() => {
+        listSoldOrders()
+            .then((r) => {
+                setOrders(r.items);
+                setSelectedId(r.items[0]?.id ?? null);
+            })
+            .catch((e) => setError(e.message));
+    }, []);
 
-    const filteredOrders = orders.filter((order) => {
-        const searchMatch =
-            order.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            order.buyer.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            order.part.toLowerCase().includes(searchTerm.toLowerCase());
+    const shown = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        return (orders ?? []).filter(
+            (o) =>
+                (status === 'all' || o.status === status) &&
+                (!q ||
+                    orderNumber(o.id).toLowerCase().includes(q) ||
+                    (o.buyer ?? '').toLowerCase().includes(q) ||
+                    o.items.some((i) => i.title.toLowerCase().includes(q)))
+        );
+    }, [orders, search, status]);
 
-        const statusMatch =
-            statusFilter === 'All statuses' || order.status === statusFilter;
+    const selected = orders?.find((o) => o.id === selectedId) ?? null;
 
-        return searchMatch && statusMatch;
-    });
+    const change = async (order, next) => {
+        setBusy(true);
+        setError('');
+        try {
+            const updated = await setOrderStatus(order.id, next);
+            setOrders((list) => list.map((o) => (o.id === updated.id ? updated : o)));
+        } catch (e) {
+            setError(e.message);
+        } finally {
+            setBusy(false);
+        }
+    };
 
     return (
         <div>
             <div className="page-heading">
                 <h2>Sold items</h2>
-                <p>Review received orders for your secondhand car parts.</p>
+                <p>Review received orders for your secondhand car parts and mark them as shipped or completed.</p>
             </div>
+
+            {error && <div className="banner" role="alert">{error}</div>}
 
             <div className="filter-toolbar">
                 <div className="filter-search">
                     <label htmlFor="sold-search">Search received orders</label>
-                    <input
-                        id="sold-search"
-                        name="sold-search"
-                        type="text"
-                        className="form-input"
-                        placeholder="Order number, buyer or part name"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
+                    <input id="sold-search" type="text" className="form-input" placeholder="Order number, buyer or part name"
+                        value={search} onChange={(e) => setSearch(e.target.value)} />
                 </div>
-
                 <div className="filter-status">
                     <label htmlFor="sold-status">Order status</label>
-                    <select
-                        id="sold-status"
-                        name="sold-status"
-                        className="form-input"
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                    >
-                        <option value="All statuses">All statuses</option>
-                        <option value="Processing">Processing</option>
-                        <option value="Completed">Completed</option>
-                        <option value="Cancelled">Cancelled</option>
+                    <select id="sold-status" className="form-input" value={status} onChange={(e) => setStatus(e.target.value)}>
+                        <option value="all">All statuses</option>
+                        <option value="pending">Processing</option>
+                        <option value="shipped">Shipped</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
                     </select>
                 </div>
-
-                <button className="btn-secondary" type="button">
-                    Apply filters
-                </button>
             </div>
 
             <div className="card">
                 <h3 className="card-title">Received orders</h3>
-                <p className="card-subtitle">
-                    {filteredOrders.length} simulated orders · Newest first · Only orders for your parts are shown
-                </p>
-
-                <table className="data-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Order</th>
-                            <th scope="col">Date</th>
-                            <th scope="col">Buyer</th>
-                            <th scope="col">Secondhand car part</th>
-                            <th scope="col">Qty</th>
-                            <th scope="col">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {filteredOrders.length > 0 ? (
-                            filteredOrders.map((order) => {
-                                const isSelected = selectedOrder?.id === order.id;
-
-                                return (
-                                    <tr
-                                        key={order.id}
-                                        onClick={() => setSelectedOrder(order)}
-                                        className={isSelected ? 'selected-order-row' : ''}
-                                        tabIndex={0}
-                                        aria-label={`View order ${order.id}`}
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Enter' || e.key === ' ') {
-                                                e.preventDefault();
-                                                setSelectedOrder(order);
-                                            }
-                                        }}
-                                    >
-                                        <td>
-                                            <strong>{order.id}</strong>
-                                        </td>
-                                        <td>{order.date}</td>
-                                        <td>{order.buyer}</td>
-                                        <td>{order.part}</td>
-                                        <td>{order.qty}</td>
-                                        <td>
-                                            <span className="status-badge">
-                                                {order.status}
-                                            </span>
-                                        </td>
+                {orders === null ? (
+                    <p>{error ? '' : 'Loading orders…'}</p>
+                ) : orders.length === 0 ? (
+                    <p>No orders for your parts yet.</p>
+                ) : (
+                    <>
+                        <p className="card-subtitle">{shown.length} of {orders.length} orders · Newest first · Only orders for your parts are shown</p>
+                        <table className="data-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Order</th>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Buyer</th>
+                                    <th scope="col">Secondhand car part</th>
+                                    <th scope="col">Qty</th>
+                                    <th scope="col">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {shown.length === 0 && <tr><td colSpan="6">No matching orders found.</td></tr>}
+                                {shown.map((o) => (
+                                    <tr key={o.id} className={o.id === selectedId ? 'selected-order-row' : ''} tabIndex={0}
+                                        aria-label={`View order ${orderNumber(o.id)}`}
+                                        onClick={() => setSelectedId(o.id)}
+                                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedId(o.id); } }}>
+                                        <td><strong>{orderNumber(o.id)}</strong></td>
+                                        <td>{formatDate(o.createdAt)}</td>
+                                        <td>{o.buyer ?? 'Unknown'}</td>
+                                        <td>{o.items.map((i) => i.title).join(', ')}</td>
+                                        <td>{o.items.reduce((n, i) => n + i.quantity, 0)}</td>
+                                        <td><StatusBadge status={o.status} /></td>
                                     </tr>
-                                );
-                            })
-                        ) : (
-                            <tr>
-                                <td colSpan="6">No matching orders found.</td>
-                            </tr>
-                        )}
-                    </tbody>
-                </table>
-
-                <div className="order-table-footer">
-                    <span>
-                        Showing {filteredOrders.length > 0 ? 1 : 0}–{filteredOrders.length} of {filteredOrders.length}
-                    </span>
-                    <button className="btn-secondary" type="button" disabled>
-                        Page 1
-                    </button>
-                </div>
+                                ))}
+                            </tbody>
+                        </table>
+                    </>
+                )}
             </div>
 
-            {selectedOrder && (
-                <div className="card">
-                    <h3 className="card-title">
-                        Order {selectedOrder.id} · Received order details
-                    </h3>
-
-                    <p className="order-summary-part">
-                        {selectedOrder.part} · {selectedOrder.vehicle} · {selectedOrder.condition} · Quantity: {selectedOrder.qty}
-                    </p>
-
-                    <p className="order-summary-details">
-                        Buyer: {selectedOrder.buyer} · Seller: {selectedOrder.seller} · Placed {selectedOrder.date} · {selectedOrder.status}
-                    </p>
-
-                    <p className="order-summary-note">
-                        Simulated order only — no actual financial transaction. Only your listing and its ordered quantity are included in this detail view.
-                    </p>
-                </div>
+            {selected && (
+                <OrderDetail order={selected} counterpart={`Buyer: ${selected.buyer ?? 'Unknown'}`}>
+                    <div className="inline-actions">
+                        {selected.status === 'pending' && (
+                            <button type="button" className="btn-primary" disabled={busy} onClick={() => change(selected, 'shipped')}>Mark as shipped</button>
+                        )}
+                        {selected.status === 'shipped' && (
+                            <button type="button" className="btn-primary" disabled={busy} onClick={() => change(selected, 'completed')}>Mark as completed</button>
+                        )}
+                        {(selected.status === 'pending' || selected.status === 'shipped') && (
+                            <button type="button" className="btn-secondary" disabled={busy}
+                                onClick={() => window.confirm('Cancel this order? The stock goes back on your listing.') && change(selected, 'cancelled')}>
+                                Cancel order
+                            </button>
+                        )}
+                    </div>
+                </OrderDetail>
             )}
         </div>
     );

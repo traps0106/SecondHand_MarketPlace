@@ -1,8 +1,21 @@
 import bcrypt from "bcryptjs";
+import { createHash } from "node:crypto";
 import jwt from "jsonwebtoken";
-import { BCRYPT_ROUNDS, JWT_ISSUER, getJwtExpiresIn, getJwtSecret } from "../config/auth.js";
+import {
+    BCRYPT_ROUNDS,
+    JWT_ISSUER,
+    PASSWORD_MAX_LENGTH,
+    PASSWORD_MIN_LENGTH,
+    getJwtExpiresIn,
+    getJwtSecret,
+} from "../config/auth.js";
 
-export const hashPassword = (password) => bcrypt.hash(password, BCRYPT_ROUNDS);
+// bcrypt silently ignores everything after 72 bytes. To accept long passphrases
+// and any Unicode (whose characters take several bytes each), the password is
+// NFKC-normalised and SHA-256 hashed to a fixed-size string before bcrypt.
+const prehash = (password) => createHash("sha256").update(password.normalize("NFKC")).digest("base64");
+
+export const hashPassword = (password) => bcrypt.hash(prehash(password), BCRYPT_ROUNDS);
 
 // Compared against when the account does not exist, so response time does not
 // reveal which emails are registered.
@@ -11,8 +24,13 @@ const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", BCRYPT_ROUNDS);
 export async function verifyPassword(password, hash) {
     // Legacy seed rows hold placeholders such as "MOCK_HASH_001"; those never match.
     const isBcrypt = typeof hash === "string" && hash.startsWith("$2");
-    const matches = await bcrypt.compare(password, isBcrypt ? hash : DUMMY_HASH);
-    return isBcrypt && matches;
+    const target = isBcrypt ? hash : DUMMY_HASH;
+    if (await bcrypt.compare(prehash(password), target)) return isBcrypt;
+
+    // Hashes written before pre-hashing was added used the raw password (<= 72 bytes).
+    // (Also run for unknown accounts, against the dummy hash, to keep timing equal.)
+    if (Buffer.byteLength(password) <= 72 && (await bcrypt.compare(password, target))) return isBcrypt;
+    return false;
 }
 
 // The token carries only the user id. Role and status are read from the
@@ -37,9 +55,12 @@ export function verifyToken(token) {
 }
 
 // Returns an error message, or null when the password is acceptable.
+// Follows current NIST guidance: a minimum length and a generous maximum, and
+// no composition rules. Every character is allowed (printable ASCII, spaces,
+// Unicode), so a long passphrase of ordinary words is fine.
 export function validatePassword(password) {
-    if (typeof password !== "string") return "Password is required";
-    if (password.length < 8) return "Use at least 8 characters";
-    if (Buffer.byteLength(password) > 72) return "Password is too long (72 bytes at most)";
+    if (typeof password !== "string" || !password) return "Password is required";
+    if ([...password].length < PASSWORD_MIN_LENGTH) return `Use at least ${PASSWORD_MIN_LENGTH} characters`;
+    if ([...password].length > PASSWORD_MAX_LENGTH) return `Use at most ${PASSWORD_MAX_LENGTH} characters`;
     return null;
 }

@@ -3,7 +3,8 @@
 A marketplace for secondhand car parts: a React + Vite frontend and a Node.js (Express) API backed by MongoDB Atlas.
 
 Browse, part details, cart and the seller pages (My listings, Create/Edit listing, Inventory) read and write
-the database, and sign-in uses JWT authentication. The remaining pages (orders, sold items, admin) still show mock data.
+the database, and sign-in uses JWT authentication. Checkout, order history and tracking, sold items, saved items, password
+reset and the account pages also use the API. Only the admin audit log still shows mock data.
 
 ## Running the project
 
@@ -81,6 +82,10 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 | POST | `/api/auth/register` | Create a normal user (`name`, `email`, `password`, optional `accountType` buyer/seller) |
 | POST | `/api/auth/login` | `{ email, password }` -> `{ token, user }` |
 | GET / PATCH | `/api/auth/me` | Current account / change own `name` (nothing else) |
+| PATCH | `/api/auth/me/password` | `{ currentPassword, newPassword }` |
+| DELETE | `/api/auth/me` | `{ password }` — delete own account, listings, cart and saved items |
+| POST | `/api/auth/forgot-password` | `{ email }` — same answer whether or not the account exists; sends a single-use, 30-minute link |
+| POST | `/api/auth/reset-password` | `{ token, password }` |
 | GET | `/api/session` | Current account (same as `/api/auth/me`) |
 | GET | `/api/admin/users`, `/api/admin/users/:id` | **Admin only.** View users |
 | PATCH / DELETE | `/api/admin/users/:id` | **Admin only.** Change `name`, `role`, `accountType`, `status`, `password`; delete |
@@ -88,7 +93,11 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 | PATCH / DELETE | `/api/admin/listings/:id` | **Admin only.** Edit, moderate (`status`) or delete any listing |
 | GET | `/api/parts` | Active listings for Browse |
 | GET | `/api/parts/:id` | One active listing |
-| GET/POST/PATCH/DELETE | `/api/cart`, `/api/cart/items/:listingId` | Cart for the current browser |
+| GET/POST/PATCH/DELETE | `/api/cart`, `/api/cart/items/:listingId` | The signed-in account's cart |
+| GET/PUT/DELETE | `/api/wishlist`, `/api/wishlist/:listingId` | Saved items (`/ids` lists saved ids) |
+| POST / GET | `/api/orders` | Place an order (one order per seller) / my orders |
+| GET | `/api/orders/sold` | Orders for my parts (seller view) |
+| GET / PATCH | `/api/orders/:id`, `/api/orders/:id/status` | Buyer or seller only. `shipped`, `completed`, `cancelled` (cancelling restores stock) |
 | GET | `/api/seller/listings?search=&status=` | The caller's listings |
 | GET | `/api/seller/listings/:id` | One of the caller's listings |
 | POST | `/api/seller/listings` | Create a listing (starts `pending`) |
@@ -103,7 +112,13 @@ return `403`; reading another seller's listing returns `404`. Non-admins get `40
   records that stored the account type in `role` are read correctly without a migration.
 - The token holds only the user id; role and status are loaded from MongoDB on every request, so promotions,
   demotions and suspensions take effect immediately. Roles are changed only through `PATCH /api/admin/users/:id`.
-- Passwords are hashed with bcrypt and never returned. The cart endpoints still use their per-browser `X-User-Id` id.
+- Passwords are hashed with bcrypt (after a SHA-256 pre-hash, so long passphrases and Unicode are fully used) and never
+  returned. Policy: 8 to 128 characters and nothing else. Spaces, symbols and Unicode are allowed, and there are no
+  composition rules.
+- Password reset emails are sent over SMTP when `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (and optionally
+  `MAIL_FROM`) are set in `Backend/.env`; for Gmail use an App password. Without them nothing is emailed and the link is
+  printed in the API terminal. For local demos `RESET_LINK_IN_RESPONSE=true` also shows the link on the page
+  (never enable it in production).
 
 ### Input validation
 - Request bodies are read through a field whitelist (`validators/listing.js`); fields like `status` or

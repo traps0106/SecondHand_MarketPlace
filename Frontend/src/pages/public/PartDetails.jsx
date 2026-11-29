@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { formatBHD, formatDate, yearRange } from '../../utils/format';
 import { getPart } from '../../api/parts';
-import { isSignedIn } from '../../auth';
+import { getCurrentUser, isSignedIn } from '../../auth';
 import { addToCart } from '../../api/cart';
+import { placeOrder as createOrder } from '../../api/orders';
+import SaveButton from '../../components/SaveButton';
 import NotFound from './NotFound';
 
 export default function PartDetails() {
@@ -13,6 +15,7 @@ export default function PartDetails() {
     const [loadError, setLoadError] = useState('');
     const [qty, setQty] = useState(1);
     const [cartMsg, setCartMsg] = useState(null);
+    const [ordering, setOrdering] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -28,9 +31,21 @@ export default function PartDetails() {
 
     const max = part.stock;
     const outOfStock = max < 1;
+    const isOwn = part.sellerId === getCurrentUser()?.id; // sellers cannot buy their own parts
     const clamp = (n) => Math.min(Math.max(Number.isNaN(n) ? 1 : n, 1), Math.max(max, 1));
 
-    const placeOrder = () => navigate('/order-confirmation', { state: { part, qty } });
+    // Buy now: the server checks stock, takes it and creates the order in one transaction.
+    const placeOrder = async () => {
+        setOrdering(true);
+        try {
+            const order = await createOrder([{ listingId: part.id, quantity: qty }]);
+            navigate('/order-confirmation', { state: { order } });
+        } catch (e) {
+            setCartMsg({ ok: false, text: e.message });
+            getPart(id).then((p) => p && setPart(p)).catch(() => {}); // refresh stock
+            setOrdering(false);
+        }
+    };
 
     const addToCartClick = async () => {
         try {
@@ -95,6 +110,8 @@ export default function PartDetails() {
                         <p className="listing-meta" id="quantity-hint">{outOfStock ? 'Currently unavailable' : `Maximum ${max} available`}</p>
                     </div>
 
+                    {isOwn && <div className="banner" role="status">This is your own listing, so you can't buy it.</div>}
+
                     {cartMsg && (
                         <div className={`banner ${cartMsg.ok ? 'banner-success' : ''}`} role="status">
                             {cartMsg.text} {cartMsg.ok && <Link to="/cart" className="text-link">View cart</Link>}
@@ -102,12 +119,13 @@ export default function PartDetails() {
                     )}
 
                     <div className="delete-actions">
-                        <button type="button" className="btn-secondary" onClick={addToCartClick} disabled={outOfStock}>Add to cart</button>
+                        <button type="button" className="btn-secondary" onClick={addToCartClick} disabled={outOfStock || isOwn}>Add to cart</button>
                         {isSignedIn() ? (
-                            <button type="button" className="btn-primary" onClick={placeOrder} disabled={outOfStock}>Place order</button>
+                            <button type="button" className="btn-primary" onClick={placeOrder} disabled={outOfStock || ordering || isOwn}>{ordering ? 'Placing order…' : 'Place order'}</button>
                         ) : (
                             <Link to="/login" className="btn-primary btn-link">Log in to order</Link>
                         )}
+                        <SaveButton partId={part.id} name={part.name} />
                         <Link to="/browse" className="btn-secondary btn-link">Back to results</Link>
                     </div>
 

@@ -48,3 +48,14 @@ export function signOut() {
         /* storage unavailable */
     }
 }
+
+// Keeps the stored account (name, account type) in step with what the API returned.
+export function updateStoredUser(changes) {
+    const user = getCurrentUser();
+    if (!user) return;
+    try {
+        sessionStorage.setItem(KEY, JSON.stringify({ ...user, ...changes }));
+    } catch {
+        /* storage unavailable */
+    }
+}
