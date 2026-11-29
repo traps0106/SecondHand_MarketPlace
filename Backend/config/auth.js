@@ -17,3 +17,11 @@ export function getJwtSecret() {
 }
 
 export const getJwtExpiresIn = () => process.env.JWT_EXPIRES_IN || "1h";
+
+// Password policy: length only, no composition rules (NIST SP 800-63B).
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+
+// Password reset links are single-use and short-lived.
+export const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
+export const RESET_REQUEST_COOLDOWN_MS = 60 * 1000;

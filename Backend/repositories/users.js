@@ -102,3 +102,24 @@ export async function upsertAdmin({ name, email, passwordHash }) {
     });
     return toPublicUser(await findUserById(insertedId));
 }
+
+// Includes passwordHash. Used to re-check the current password before it is
+// changed or the account is deleted.
+export const findUserHashById = (_id) =>
+    users().findOne({ _id }, { projection: { passwordHash: 1 } });
+
+export const setPasswordHash = (_id, passwordHash) =>
+    users().updateOne({ _id }, { $set: { passwordHash, updatedAt: new Date() } });
+
+// Removes everything that belongs only to the account. Orders are kept: the
+// other party in each order still needs the record.
+export async function deleteAccount(_id) {
+    const db = getDB();
+    await Promise.all([
+        db.collection("listings").deleteMany({ sellerId: _id }),
+        db.collection("carts").deleteMany({ userId: _id.toString() }),
+        db.collection("wishlists").deleteMany({ userId: _id }),
+        db.collection("passwordResets").deleteMany({ userId: _id }),
+    ]);
+    return deleteUser(_id);
+}

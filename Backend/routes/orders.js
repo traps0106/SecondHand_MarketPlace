@@ -1,6 +1,14 @@
 import { Router } from "express";
 import { requireUser } from "../middleware/currentUser.js";
-import { PurchaseError, findOrdersByBuyer, placeOrder } from "../repositories/orders.js";
+import {
+    ORDER_STATUS,
+    PurchaseError,
+    changeOrderStatus,
+    findOrderForParty,
+    findOrdersByBuyer,
+    findOrdersBySeller,
+    placeOrder,
+} from "../repositories/orders.js";
 import { toObjectId } from "../utils/listings.js";
 
 // /api/orders: buying parts and the signed-in buyer's order history.
@@ -42,8 +50,11 @@ router.post("/", async (req, res) => {
     if (error) return res.status(400).json({ error });
 
     try {
-        const order = await placeOrder(req.user._id, lines);
-        res.status(201).location(`${req.baseUrl}/${order.id}`).json(order);
+        // One order per seller. The first is returned at the top level (the usual
+        // single-seller case); `orders` lists all of them.
+        const orders = await placeOrder(req.user._id, lines);
+        const grandTotal = orders.reduce((sum, o) => sum + Math.round(o.totalAmount * 1000), 0) / 1000;
+        res.status(201).location(`${req.baseUrl}/${orders[0].id}`).json({ ...orders[0], orders, grandTotal });
     } catch (err) {
         if (err instanceof PurchaseError) return res.status(err.status).json({ error: err.message });
         throw err; // anything else is a 500 via the app error handler
@@ -54,6 +65,41 @@ router.post("/", async (req, res) => {
 router.get("/", async (req, res) => {
     const items = await findOrdersByBuyer(req.user._id);
     res.json({ items, total: items.length });
+});
+
+// GET /api/orders/sold  — orders for the caller's own parts (seller view).
+router.get("/sold", async (req, res) => {
+    const items = await findOrdersBySeller(req.user._id);
+    res.json({ items, total: items.length });
+});
+
+router.param("id", (req, res, next, id) => {
+    req.orderId = toObjectId(id);
+    if (!req.orderId) return res.status(400).json({ error: "Invalid order id" });
+    next();
+});
+
+// GET /api/orders/:id  — only the order's buyer or seller; anyone else gets 404.
+router.get("/:id", async (req, res) => {
+    const order = await findOrderForParty(req.user._id, req.orderId);
+    if (!order) return res.status(404).json({ error: "Order not found" });
+    res.json(order);
+});
+
+// PATCH /api/orders/:id/status  { status: "shipped" | "completed" | "cancelled" }
+// Seller: pending -> shipped | cancelled, shipped -> completed | cancelled.
+// Buyer: pending -> cancelled, shipped -> completed (received).
+router.patch("/:id/status", async (req, res) => {
+    const status = req.body?.status;
+    if (![ORDER_STATUS.SHIPPED, ORDER_STATUS.COMPLETED, ORDER_STATUS.CANCELLED].includes(status)) {
+        return res.status(400).json({ error: "status must be one of: shipped, completed, cancelled" });
+    }
+    try {
+        res.json(await changeOrderStatus(req.user._id, req.orderId, status));
+    } catch (err) {
+        if (err instanceof PurchaseError) return res.status(err.status).json({ error: err.message });
+        throw err;
+    }
 });
 
 export default router;

@@ -9,6 +9,7 @@ import orderRoutes from "./routes/orders.js";
 import partRoutes from "./routes/parts.js";
 import sellerListingRoutes from "./routes/sellerListings.js";
 import sessionRoutes from "./routes/session.js";
+import wishlistRoutes from "./routes/wishlist.js";
 
 dotenv.config();
 
@@ -28,6 +29,7 @@ app.use("/api/session", sessionRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/parts", partRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/seller/listings", sellerListingRoutes);
 
 app.use((req, res) => {
