@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { formatBHD, yearRange } from '../../utils/format';
 import { clearCart, getCart, removeFromCart, setCartQty } from '../../api/cart';
+import { placeOrder } from '../../api/orders';
 
 export default function Cart() {
     const [cart, setCart] = useState(null);
     const [error, setError] = useState('');
+    const [placing, setPlacing] = useState(false);
+    const navigate = useNavigate();
 
     const run = useCallback(async (action) => {
         try {
@@ -19,6 +22,23 @@ export default function Cart() {
     useEffect(() => {
         getCart().then(setCart).catch((e) => setError(e.message));
     }, []);
+
+    // Checkout: the server re-checks stock and prices, creates the order(s) and
+    // takes the stock in one transaction. Only then is the cart emptied.
+    const checkout = async () => {
+        setPlacing(true);
+        try {
+            const order = await placeOrder(cart.items.map(({ part, qty }) => ({ listingId: part.id, quantity: qty })));
+            await clearCart().catch(() => {});
+            navigate('/order-confirmation', { state: { order } });
+        } catch (e) {
+            setError(e.message);
+            getCart().then(setCart).catch(() => {}); // show the latest stock
+            setPlacing(false);
+        }
+    };
+
+    const blocked = cart?.items.some((i) => i.stockIssue === 'out_of_stock');
 
     if (!cart) {
         return error ? <div className="banner" role="alert">{error}</div> : <p>Loading cart…</p>;
@@ -69,9 +89,13 @@ export default function Cart() {
                         <h3 className="card-title" id="cart-total-title">Order total</h3>
                         <p className="summary-line">{cart.itemCount} {cart.itemCount === 1 ? 'item' : 'items'}</p>
                         <p className="price-large">{formatBHD(cart.total)}</p>
+                        <p className="listing-meta">Simulated order — no payment is taken. Stock is checked when you place the order.</p>
                     </section>
 
                     <div className="delete-actions">
+                        <button type="button" className="btn-primary" disabled={placing || blocked} onClick={checkout}>
+                            {placing ? 'Placing order…' : 'Place order'}
+                        </button>
                         <button type="button" className="btn-secondary" onClick={() => run(clearCart)}>Clear cart</button>
                         <Link to="/browse" className="btn-secondary btn-link">Keep browsing</Link>
                     </div>

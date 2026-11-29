@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { register } from '../../api/session';
+import { PASSWORD_MIN_LENGTH, passwordProblem } from '../../utils/format';
 
 function validate(v) {
     const e = {};
     if (!v.fullName.trim()) e.fullName = 'Full name is required';
     if (!/^\S+@\S+\.\S+$/.test(v.email)) e.email = 'Enter a valid email address';
-    if (v.password.length < 8) e.password = 'Use at least 8 characters';
+    const problem = passwordProblem(v.password);
+    if (problem) e.password = problem;
     if (v.confirm !== v.password || !v.confirm) e.confirm = 'Passwords do not match';
     if (!v.terms) e.terms = 'You must agree to the Terms of use and Privacy policy';
     return e;
@@ -85,6 +87,7 @@ export default function Register() {
                                 {showPassword ? 'Hide' : 'Show'}
                             </button>
                         </div>
+                        <p className="field-hint">At least {PASSWORD_MIN_LENGTH} characters. Spaces and any characters are fine — a long phrase works well.</p>
                         {error('password')}
                     </div>
                     <div className="form-group">

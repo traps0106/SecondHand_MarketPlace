@@ -43,6 +43,9 @@ export default function Login() {
                 {state?.registered && (
                     <div className="banner banner-success" role="status">✓ Account created. Log in with your new account.</div>
                 )}
+                {state?.passwordReset && (
+                    <div className="banner banner-success" role="status">✓ Password reset. Log in with your new password.</div>
+                )}
                 {state?.deleted && (
                     <div className="banner banner-success" role="status">✓ Your account was deleted and you were signed out.</div>
                 )}
@@ -108,6 +111,7 @@ export default function Login() {
 
                             <input
                                 id="password"
+                                autoComplete="current-password"
                                 type={showPassword ? 'text' : 'password'}
                                 className="form-input"
                                 value={password}

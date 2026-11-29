@@ -14,6 +14,7 @@ import Browse from './pages/public/Browse';
 import Cart from './pages/public/Cart';
 import PartDetails from './pages/public/PartDetails';
 import OrderConfirmation from './pages/public/OrderConfirmation';
+import Wishlist from './pages/public/Wishlist';
 import AccessDenied from './pages/public/AccessDenied';
 import NotFound from './pages/public/NotFound';
 
@@ -40,12 +41,13 @@ export default function App() {
         <Route path="/" element={<Navigate to="/browse" replace />} />
         <Route element={<PublicLayout />}>
           <Route path="/browse" element={<Browse />} />
-          <Route path="/cart" element={<Cart />} />
           <Route path="/parts/:id" element={<PartDetails />} />
           <Route path="/access-denied" element={<AccessDenied />} />
           <Route path="*" element={<NotFound />} />
         </Route>
         <Route element={<PublicLayout requireAuth />}>
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/wishlist" element={<Wishlist />} />
           <Route path="/order-confirmation" element={<OrderConfirmation />} />
         </Route>
 

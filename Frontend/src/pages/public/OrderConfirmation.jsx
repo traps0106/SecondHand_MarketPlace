@@ -1,13 +1,13 @@
 import React from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { formatBHD, yearRange } from '../../utils/format';
+import { formatBHD, formatDateTime, orderNumber, orderStatusLabel } from '../../utils/format';
 
+// Shows the order(s) the server just created. Nothing here is computed on the
+// client: totals, status and stock come from the API response.
 export default function OrderConfirmation() {
     const { state } = useLocation();
-    if (!state?.part) return <Navigate to="/browse" replace />;
-    const { part } = state;
-    const qty = state.qty ?? 1;
-    const remaining = Math.max(part.stock - qty, 0);
+    if (!state?.order) return <Navigate to="/browse" replace />;
+    const orders = state.order.orders ?? [state.order];
 
     return (
         <div>
@@ -15,23 +15,34 @@ export default function OrderConfirmation() {
                 ✓ Order placed successfully (simulated)
             </div>
 
-            <h2 className="page-heading">Order PM-1043</h2>
+            <h2 className="page-heading">
+                {orders.length === 1 ? `Order ${orderNumber(orders[0].id)}` : `${orders.length} orders placed`}
+            </h2>
+            {orders.length > 1 && (
+                <p className="listing-meta">Your parts come from {orders.length} sellers, so each seller has their own order.</p>
+            )}
 
-            <section className="card" aria-labelledby="order-summary-title">
-                <h3 className="card-title" id="order-summary-title">Order summary</h3>
-                <p className="summary-line">{part.name} · {yearRange(part)} · {part.partNumber ?? part.id}</p>
-                <p className="summary-line">Seller: {part.seller} · Quantity: {qty}</p>
-                <p className="summary-line">
-                    Total: {formatBHD(part.price * qty)} (simulated, no payment taken)
-                </p>
-                <p className="summary-line">Status: Processing · Placed 12 Nov 2026</p>
-                <p className="summary-line">
-                    Stock updated: {remaining} {remaining === 1 ? 'unit' : 'units'} remaining for this listing
-                </p>
-            </section>
+            {orders.map((order) => (
+                <section className="card" key={order.id} aria-label={`Order ${orderNumber(order.id)}`}>
+                    <h3 className="card-title">{orderNumber(order.id)} · {order.seller ?? 'Seller'}</h3>
+                    {order.items.map((item) => (
+                        <p className="summary-line" key={item.listingId}>
+                            {item.title} × {item.quantity} · {formatBHD(item.lineTotal)}
+                        </p>
+                    ))}
+                    <p className="summary-line">
+                        Total: {formatBHD(order.totalAmount)} (simulated, no payment taken)
+                    </p>
+                    <p className="summary-line">
+                        Status: {orderStatusLabel(order.status)} · Placed {formatDateTime(order.createdAt)}
+                    </p>
+                </section>
+            ))}
+
+            {orders.length > 1 && <p className="price-large">Grand total: {formatBHD(state.order.grandTotal)}</p>}
 
             <div className="delete-actions">
-                <Link to="/account/order-history" className="btn-primary btn-link">View order history</Link>
+                <Link to="/account/order-history" className="btn-primary btn-link">Track my orders</Link>
                 <Link to="/browse" className="btn-secondary btn-link">Keep browsing</Link>
             </div>
         </div>

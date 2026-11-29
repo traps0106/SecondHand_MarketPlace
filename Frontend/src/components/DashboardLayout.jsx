@@ -50,6 +50,9 @@ export default function DashboardLayout({ isAdmin = false }) {
                                     <NavLink to="/account/sold-items" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                                         Sold items
                                     </NavLink>
+                                    <NavLink to="/wishlist" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                                        Saved items
+                                    </NavLink>
                                     <NavLink to="/account/order-history" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                                         Order history
                                     </NavLink>

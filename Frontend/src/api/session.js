@@ -1,3 +1,4 @@
+import { authHeaders } from '../auth';
 import { apiRequest } from './client';
 
 // POST /api/auth/login -> { token, user }
@@ -7,3 +8,19 @@ export const login = (email, password) =>
 // POST /api/auth/register. The account is always created as a normal user.
 export const register = ({ name, email, password, accountType }) =>
     apiRequest('/api/auth/register', { method: 'POST', body: { name, email, password, accountType } });
+
+// Password reset: the server answers the same whether or not the email exists.
+export const forgotPassword = (email) =>
+    apiRequest('/api/auth/forgot-password', { method: 'POST', body: { email } });
+
+export const resetPassword = (token, password) =>
+    apiRequest('/api/auth/reset-password', { method: 'POST', body: { token, password } });
+
+// Signed-in account operations.
+const send = (path, options = {}) => apiRequest(`/api/auth${path}`, { ...options, headers: authHeaders() });
+
+export const getMe = () => send('/me');
+export const updateName = (name) => send('/me', { method: 'PATCH', body: { name } });
+export const changePassword = (currentPassword, newPassword) =>
+    send('/me/password', { method: 'PATCH', body: { currentPassword, newPassword } });
+export const deleteMyAccount = (password) => send('/me', { method: 'DELETE', body: { password } });

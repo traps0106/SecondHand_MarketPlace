@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatBHD, yearRange } from '../../utils/format';
 import { getParts } from '../../api/parts';
+import SaveButton from '../../components/SaveButton';
 
 const DEFAULT_FILTERS = {
     query: '',
@@ -226,6 +227,7 @@ export default function Browse() {
                                     <Link to={`/parts/${p.id}`} className="btn-secondary btn-link btn-block" aria-label={`View details for ${p.name}`}>
                                         Take a look
                                     </Link>
+                                    <SaveButton partId={p.id} name={p.name} />
                                 </div>
                             </li>
                         ))}

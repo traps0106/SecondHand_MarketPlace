@@ -756,3 +756,16 @@ h2, .card-title, .part-card-title, .order-summary-title { font-family: "Fraunces
 @media (prefers-reduced-motion: reduce) {
   .part-card, .part-card:hover { transform: none; transition: none; }
 }
+
+/* Order tracking, wishlist and small shared bits */
+.timeline { list-style: none; margin: 0.75rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.timeline li { font-size: 0.875rem; color: var(--grey); }
+.timeline li strong { display: block; color: var(--forest); }
+.timeline li::before { content: "● "; color: var(--swamp); }
+.timeline li.pending-step::before { content: "○ "; }
+.status-cancelled { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+.save-button { background: none; border: 1px solid var(--swamp); border-radius: 999px; padding: 0.25rem 0.75rem; cursor: pointer; color: var(--forest); font: inherit; font-size: 0.8rem; }
+.save-button[aria-pressed="true"] { background: var(--tint); font-weight: 700; }
+.field-hint { font-size: 0.75rem; color: var(--grey); margin-top: 0.25rem; }
+.mode-switch { display: inline-flex; gap: 0.25rem; align-items: center; font-size: 0.8rem; }
+.inline-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
