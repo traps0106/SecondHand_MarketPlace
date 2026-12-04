@@ -38,4 +38,5 @@ export const LISTING_LIMITS = Object.freeze({
     minYear: 1950,
     maxPrice: 100000,
     maxQuantity: 9999,
+    imageMaxBytes: 5 * 1024 * 1024,
 });

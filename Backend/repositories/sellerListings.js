@@ -27,6 +27,7 @@ export function toSellerListing(doc) {
         status: doc.status,
         description: doc.description ?? "",
         partNumber: doc.partNumber ?? "",
+        imageUrl: doc.imageUrl ?? "",
         createdAt: doc.createdAt,
         updatedAt: doc.updatedAt ?? doc.createdAt,
     };
@@ -45,6 +46,7 @@ const STORAGE_FIELDS = {
     quantity: "quantity",
     description: "description",
     partNumber: "partNumber",
+    imageUrl: "imageUrl", // set by the server after an upload, never read from the client
 };
 
 export function toListingDocument(input) {
