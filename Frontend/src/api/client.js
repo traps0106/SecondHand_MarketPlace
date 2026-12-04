@@ -14,13 +14,15 @@ export class ApiError extends Error {
 // Single place where the app talks HTTP. Pages call the functions in
 // src/api/* and never fetch directly, so the transport can change freely.
 export async function apiRequest(path, { method = 'GET', body, headers } = {}) {
+    // FormData (file uploads) is sent as is: the browser sets its multipart header.
+    const isForm = body instanceof FormData;
     const res = await fetch(`${API}${path}`, {
         method,
         headers: {
-            ...(body !== undefined && { 'Content-Type': 'application/json' }),
+            ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
             ...headers,
         },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: body === undefined || isForm ? body : JSON.stringify(body),
     });
 
     if (res.status === 204) return null;

@@ -10,11 +10,14 @@ const EMPTY = {
 };
 
 const PRICE_PATTERN = /^\d+(\.\d{1,3})?$/;
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 // Mirrors the server rules for instant feedback. The server stays the
 // authority: its field errors are shown the same way.
-function validate(v, limits) {
+function validate(v, limits, image) {
     const e = {};
+    if (image && !IMAGE_TYPES.includes(image.type)) e.image = 'Choose a JPEG, PNG or WebP file';
+    else if (image && image.size > limits.imageMaxBytes) e.image = `Image must be ${limits.imageMaxBytes / (1024 * 1024)} MB or smaller`;
     if (!v.name.trim()) e.name = 'Part name is required';
     if (!v.category) e.category = 'Select a category';
     if (!v.make.trim()) e.make = 'Vehicle make is required';
@@ -58,6 +61,9 @@ export default function ListingForm({ mode = 'create' }) {
 
     const [values, setValues] = useState(EMPTY);
     const [original, setOriginal] = useState(null);
+    const [image, setImage] = useState(null); // newly chosen file
+    const [preview, setPreview] = useState(''); // local URL for that file
+    const [currentImage, setCurrentImage] = useState(''); // URL already saved
     const [loadState, setLoadState] = useState(isEdit ? 'loading' : 'ready'); // loading | ready | missing | error
     const [errors, setErrors] = useState({});
     const [formError, setFormError] = useState('');
@@ -72,6 +78,7 @@ export default function ListingForm({ mode = 'create' }) {
                 const formValues = toFormValues(listing);
                 setValues(formValues);
                 setOriginal(formValues);
+                setCurrentImage(listing.imageUrl);
                 setLoadState('ready');
             })
             .catch((e) => {
@@ -83,6 +90,15 @@ export default function ListingForm({ mode = 'create' }) {
     }, [id, isEdit]);
 
     const set = (field) => (e) => setValues((v) => ({ ...v, [field]: e.target.value }));
+    // Frees the preview URL when it is replaced or the page closes.
+    useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+    const chooseImage = (e) => {
+        const file = e.target.files[0] ?? null;
+        setImage(file);
+        setPreview(file ? URL.createObjectURL(file) : '');
+    };
+
     const errorCount = Object.keys(errors).length;
 
     const focusSummary = () => requestAnimationFrame(() => document.getElementById('form-error-summary')?.focus());
@@ -90,7 +106,7 @@ export default function ListingForm({ mode = 'create' }) {
     const handleSubmit = async (e) => {
         e.preventDefault();
         setFormError('');
-        const found = validate(values, meta.limits);
+        const found = validate(values, meta.limits, image);
         setErrors(found);
         if (Object.keys(found).length) return focusSummary();
 
@@ -102,10 +118,10 @@ export default function ListingForm({ mode = 'create' }) {
                 const changes = Object.fromEntries(
                     Object.entries(payload).filter(([field]) => values[field] !== original[field]),
                 );
-                if (Object.keys(changes).length) await updateListing(id, changes);
+                if (Object.keys(changes).length || image) await updateListing(id, changes, image);
                 navigate('/account/listings', { state: { result: 'updated' } });
             } else {
-                await createListing(payload);
+                await createListing(payload, image);
                 navigate('/account/listings', { state: { result: 'created' } });
             }
         } catch (err) {
@@ -213,6 +229,20 @@ export default function ListingForm({ mode = 'create' }) {
                 {field('description', 'Description',
                     <textarea rows={4} placeholder="Describe the part, its condition and any wear." maxLength={limits.descriptionMaxLength} {...props('description', { required: false })} />,
                     { required: false })}
+
+                {field('image', 'Photo',
+                    <>
+                        {(preview || currentImage) && (
+                            <img className="listing-image-preview" src={preview || currentImage} alt={preview ? 'Selected photo' : 'Current photo'} />
+                        )}
+                        <input id="f-image" type="file" className="form-input" accept={IMAGE_TYPES.join(',')} onChange={chooseImage}
+                            aria-invalid={errors.image ? 'true' : undefined}
+                            aria-describedby={errors.image ? 'f-image-hint f-image-error' : 'f-image-hint'} />
+                    </>,
+                    {
+                        required: false,
+                        hint: `JPEG, PNG or WebP, up to ${limits.imageMaxBytes / (1024 * 1024)} MB.${currentImage ? ' Choosing a file replaces the current photo.' : ''}`,
+                    })}
 
                 <div className="delete-actions">
                     <button type="submit" className="btn-primary" disabled={submitting}>
