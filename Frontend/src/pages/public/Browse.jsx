@@ -215,7 +215,9 @@ export default function Browse() {
                     <ul className="part-grid">
                         {results.map((p) => (
                             <li key={p.id} className="part-card">
-                                <div className="photo-placeholder" aria-hidden="true"><span>⚙</span></div>
+                                {p.imageUrl
+                                    ? <img className="photo-placeholder part-photo" src={p.imageUrl} alt="" loading="lazy" />
+                                    : <div className="photo-placeholder" aria-hidden="true"><span>⚙</span></div>}
                                 <div className="part-card-body">
                                     <h4 className="part-card-title">{p.name}</h4>
                                     <p className="listing-meta">{yearRange(p)} · {p.make} {p.model} · {p.partNumber ?? p.id}</p>

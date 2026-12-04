@@ -2,6 +2,7 @@ import { Router } from "express";
 import { LISTING_STATUS } from "../config/referenceData.js";
 import { requireListingOwnerOrAdmin } from "../middleware/authorize.js";
 import { requireUser } from "../middleware/currentUser.js";
+import { listingImage } from "../middleware/listingImage.js";
 import {
     createSellerListing,
     deleteSellerListing,
@@ -9,6 +10,7 @@ import {
     findSellerListings,
     updateSellerListing,
 } from "../repositories/sellerListings.js";
+import { uploadImage } from "../services/imgbb.js";
 import { toObjectId } from "../utils/listings.js";
 import { validateListing } from "../validators/listing.js";
 
@@ -42,11 +44,15 @@ router.get("/", async (req, res) => {
 });
 
 // POST /api/seller/listings
-router.post("/", async (req, res) => {
+// JSON, or multipart/form-data with the same fields plus an optional `image` file.
+router.post("/", listingImage, async (req, res) => {
     const { value, errors } = validateListing(req.body);
     if (Object.keys(errors).length) {
         return res.status(400).json({ error: "Some fields are invalid", details: errors });
     }
+
+    // Uploaded only after validation, so rejected forms never reach ImgBB.
+    if (req.file) value.imageUrl = await uploadImage(req.file);
 
     const listing = await createSellerListing(req.user._id, value);
     res.status(201).location(`${req.baseUrl}/${listing.id}`).json(listing);
@@ -60,13 +66,23 @@ router.get("/:id", async (req, res) => {
     res.json(listing);
 });
 
-// PATCH /api/seller/listings/:id  (send only the fields that change)
+// PATCH /api/seller/listings/:id  (send only the fields that change; a new
+// `image` file in a multipart request replaces the photo)
 // A quantity-only update (Inventory page) keeps the listing live; any other
 // change sends it back to review.
-router.patch("/:id", requireListingOwnerOrAdmin, async (req, res) => {
+router.patch("/:id", requireListingOwnerOrAdmin, listingImage, async (req, res) => {
     const { value, errors } = validateListing(req.body, { partial: true });
+    if (req.file) delete errors._; // a new image alone is a valid change
     if (Object.keys(errors).length) {
         return res.status(400).json({ error: "Some fields are invalid", details: errors });
+    }
+
+    if (req.file) {
+        // Only the seller can update here, so don't upload for anyone else (e.g. an admin).
+        if (!(await findSellerListing(req.user._id, req.listingId))) {
+            return res.status(404).json({ error: "Listing not found" });
+        }
+        value.imageUrl = await uploadImage(req.file);
     }
 
     const listing = await updateSellerListing(req.user._id, req.listingId, value);

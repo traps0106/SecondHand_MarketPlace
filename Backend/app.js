@@ -10,6 +10,7 @@ import partRoutes from "./routes/parts.js";
 import sellerListingRoutes from "./routes/sellerListings.js";
 import sessionRoutes from "./routes/session.js";
 import wishlistRoutes from "./routes/wishlist.js";
+import { ImageUploadError } from "./services/imgbb.js";
 
 dotenv.config();
 
@@ -41,6 +42,10 @@ app.use((err, req, res, next) => {
     // Malformed JSON bodies are a client error, not a server fault.
     if (err.type === "entity.parse.failed") {
         return res.status(400).json({ error: "Request body is not valid JSON" });
+    }
+    if (err instanceof ImageUploadError) {
+        console.error(err.message, err.cause?.message ?? "");
+        return res.status(err.status).json({ error: err.message });
     }
     console.error(err);
     res.status(500).json({ error: "Internal server error" });

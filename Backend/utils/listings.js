@@ -27,6 +27,7 @@ function toPart(listing, sellerNames) {
         listed: listing.createdAt,
         description: listing.description,
         partNumber: listing.partNumber,
+        imageUrl: listing.imageUrl ?? "",
         partType: listing.partType,
         engineType: listing.engineType,
         status: listing.status,

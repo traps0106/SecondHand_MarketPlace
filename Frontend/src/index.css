@@ -652,6 +652,9 @@ textarea.form-input { resize: vertical; }
 .part-card-title { font-size: 0.95rem; font-weight: 700; margin-bottom: 0.25rem; color: var(--forest); }
 .photo-placeholder { background: var(--tint); color: var(--swamp); display: flex; align-items: center; justify-content: center; font-size: 0.875rem; font-weight: 600; height: 140px; }
 .photo-large { height: 320px; border: 1px solid var(--border); border-radius: var(--radius); }
+.part-photo { display: block; width: 100%; object-fit: cover; }
+.photo-large.part-photo { object-fit: contain; }
+.listing-image-preview { display: block; max-width: 240px; max-height: 180px; margin-bottom: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); }
 .tag { display: inline-block; border: 1px solid var(--swamp); background: var(--tint); color: var(--forest); border-radius: 999px; padding: 0 0.5rem; font-size: 0.75rem; font-weight: 700; margin-right: 0.35rem; }
 .price-card { font-size: 1.125rem; font-weight: 800; margin: 0.35rem 0; color: var(--black); }
 .price-large { font-size: 1.75rem; font-weight: 800; margin: 0.75rem 0 1rem; color: var(--black); }

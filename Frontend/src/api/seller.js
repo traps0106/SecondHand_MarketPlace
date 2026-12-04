@@ -17,11 +17,20 @@ export function listMyListings({ search = '', status = '' } = {}) {
 
 export const getMyListing = (id) => send(`/${encodeURIComponent(id)}`);
 
-export const createListing = (listing) => send('', { method: 'POST', body: listing });
+// With an image file the request goes as multipart/form-data, otherwise JSON.
+function toBody(fields, image) {
+    if (!image) return fields;
+    const form = new FormData();
+    Object.entries(fields).forEach(([name, value]) => form.append(name, value));
+    form.append('image', image);
+    return form;
+}
+
+export const createListing = (listing, image) => send('', { method: 'POST', body: toBody(listing, image) });
 
 // Send only the fields that changed.
-export const updateListing = (id, changes) =>
-    send(`/${encodeURIComponent(id)}`, { method: 'PATCH', body: changes });
+export const updateListing = (id, changes, image) =>
+    send(`/${encodeURIComponent(id)}`, { method: 'PATCH', body: toBody(changes, image) });
 
 export const updateListingQuantity = (id, quantity) => updateListing(id, { quantity });
 

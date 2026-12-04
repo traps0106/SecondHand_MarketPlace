@@ -63,7 +63,9 @@ export default function PartDetails() {
             </p>
 
             <div className="details-grid">
-                <div className="photo-placeholder photo-large" aria-hidden="true">Part photo</div>
+                {part.imageUrl
+                    ? <img className="photo-placeholder photo-large part-photo" src={part.imageUrl} alt={part.name} />
+                    : <div className="photo-placeholder photo-large" aria-hidden="true">Part photo</div>}
 
                 <div>
                     <h2>{part.name}</h2>

@@ -29,6 +29,7 @@ npm run dev            # http://localhost:5000
 | `CLIENT_ORIGIN` | Frontend origin allowed by CORS (default `http://localhost:5173`) |
 | `JWT_SECRET` | **Required.** 32+ random characters used to sign tokens (the server refuses to start without it) |
 | `JWT_EXPIRES_IN` | Token lifetime (default `1h`) |
+| `IMGBB_API_KEY` | ImgBB API key for listing photo uploads (free from <https://api.imgbb.com/>). Without it, requests that include a photo get `503`; everything else works |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Only read by `npm run create-admin` |
 
 Create the first administrator (registration never creates admins; an existing email is promoted and its password reset):
@@ -58,7 +59,7 @@ still hold placeholder password hashes cannot sign in until an admin sets a pass
 1. **Browse parts** (`/browse`): search, filter and sort live listings from the database.
 2. Open a part, add it to the **cart** (`/cart`) and change quantities.
 3. Sign in as a seller and open **My listings**: search, filter by moderation status, delete with confirmation.
-4. **Create listing**: submit empty to see validation, then submit a valid part. New listings start
+4. **Create listing**: submit empty to see validation, then submit a valid part, optionally with a photo. New listings start
    **In review** and only appear in Browse once approved (`status: "active"`).
 5. **Edit** a listing: changing details sends it back to review; changing only the stock does not.
 6. **Inventory**: update stock for several listings at once.
@@ -101,11 +102,23 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 | GET | `/api/seller/listings?search=&status=` | The caller's listings |
 | GET | `/api/seller/listings/:id` | One of the caller's listings |
 | POST | `/api/seller/listings` | Create a listing (starts `pending`) |
-| PATCH | `/api/seller/listings/:id` | Update fields; anything but `quantity` re-submits for review |
+| PATCH | `/api/seller/listings/:id` | Update fields and/or replace the photo; anything but `quantity` re-submits for review |
 | DELETE | `/api/seller/listings/:id` | Delete a listing and remove it from carts |
 
 Seller endpoints require a valid JWT (`401` otherwise). `PATCH`/`DELETE` on a listing owned by someone else
 return `403`; reading another seller's listing returns `404`. Non-admins get `403` on `/api/admin/*`.
+
+### Listing photos
+`POST` and `PATCH` on `/api/seller/listings` accept JSON, or `multipart/form-data` with the same fields plus one
+optional `image` file (JPEG, PNG or WebP, up to 5 MB). The backend validates the request, uploads the file to
+[ImgBB](https://api.imgbb.com/) and stores the returned URL as `imageUrl` on the listing document. The API key stays
+on the server, and an `imageUrl` sent by a client is ignored. If the upload fails (`502`), nothing is saved.
+```bash
+curl -X PATCH http://localhost:5000/api/seller/listings/<id> \
+  -H "Authorization: Bearer <token>" -F "image=@photo.jpg"
+```
+Images on ImgBB are public to anyone with the URL, and replacing a photo or deleting a listing does not remove the
+old image from ImgBB.
 
 ### Authorization
 - **Role** (`admin` | `user`) controls permissions; **account type** (`buyer` | `seller`) is separate. Older user
@@ -134,6 +147,7 @@ Backend/
   config/         db connection, reference data (categories, statuses, limits)
   middleware/     currentUser (JWT -> req.user), authorize (roles, listing ownership)
   repositories/   MongoDB data access (users, seller listings)
+  services/       external services (ImgBB image upload)
   routes/         Express routers: meta, auth, admin, session, parts, cart, seller listings
   scripts/        create-admin
   tests/          API integration tests
@@ -153,4 +167,4 @@ Frontend/
 
 ## Notes
 - Orders are simulated and no payment is taken.
-- Listing photos are not uploaded yet.
+- Each listing has at most one photo, hosted on ImgBB.
