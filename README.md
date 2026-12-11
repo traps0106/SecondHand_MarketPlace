@@ -142,7 +142,9 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 | GET | `/api/parts/:id` | One active listing |
 | GET/POST/PATCH/DELETE | `/api/cart`, `/api/cart/items/:listingId` | The signed-in account's cart |
 | GET/PUT/DELETE | `/api/wishlist`, `/api/wishlist/:listingId` | Saved items (`/ids` lists saved ids) |
-| POST / GET | `/api/orders` | Place an order (one order per seller) / my orders |
+| POST / GET | `/api/orders` | Place an order without payment (only when PayPal is not configured) / my orders |
+| POST | `/api/checkout` | Start a PayPal checkout `{ items }`: holds stock, returns `paypalOrderId` |
+| GET / POST | `/api/checkout/:id`, `/api/checkout/:id/capture`, `/api/checkout/:id/cancel` | Checkout status / take the approved payment / release the stock |
 | GET | `/api/orders/sold` | Orders for my parts (seller view) |
 | GET / PATCH | `/api/orders/:id`, `/api/orders/:id/status` | Buyer or seller only. `shipped`, `completed`, `cancelled` (cancelling restores stock) |
 | GET | `/api/seller/listings?search=&status=` | The caller's listings |
@@ -155,6 +157,28 @@ Seller endpoints require a valid JWT (`401` otherwise). `PATCH`/`DELETE` on a li
 return `403`; reading another seller's listing returns `404`. Non-admins get `403` on `/api/admin/*`, and an admin
 token that did not pass the code step gets `401`. Administrator accounts get `403` (`ADMIN_NOT_ALLOWED`) on cart, orders,
 saved items and seller listings: staff accounts never buy or sell.
+
+### Payments (PayPal sandbox)
+Checkout uses PayPal in **sandbox mode**: PayPal's test system with test accounts and fake money. Nothing real is
+charged.
+
+1. Sign in at <https://developer.paypal.com>, open **Apps & Credentials**, choose **Sandbox** and create an app.
+2. Put its credentials in `Backend/.env` (never commit them): `PAYPAL_CLIENT_ID=...`, `PAYPAL_CLIENT_SECRET=...`
+   (`PAYPAL_ENV` defaults to `sandbox`).
+3. Restart the API. Under **Testing tools > Sandbox accounts** PayPal lists a sandbox *personal* (buyer) account;
+   use its email and password in PayPal's window when paying.
+
+How it works:
+- **Checkout** (`POST /api/checkout`) reserves the stock, creates the orders as `awaiting_payment` and a PayPal order.
+  Stock is held for `PAYMENT_HOLD_MINUTES` (15); unpaid checkouts are released automatically.
+- The buyer approves in PayPal's window; the **server** then captures the payment (`POST /api/checkout/:id/capture`)
+  and checks the currency and amount before marking the orders paid. A mismatched payment is refunded in full.
+- PayPal doesn't support BHD, so amounts are charged in **USD** at the fixed peg (1 USD = 0.376 BHD).
+- One PayPal payment can cover parts from several sellers: each seller still gets their own order, with its share.
+  All payments go to the marketplace's (sandbox) account; paying sellers out is outside this project.
+- Cancelling a paid order refunds that order's share through PayPal before the order is cancelled.
+- Without PayPal credentials, the app keeps the earlier simulated "Place order". With them, unpaid orders can't be
+  created (`POST /api/orders` answers `409 PAYMENT_REQUIRED`).
 
 ### Listing photos
 `POST` and `PATCH` on `/api/seller/listings` accept JSON, or `multipart/form-data` with the same fields plus one
@@ -225,5 +249,5 @@ Frontend/
 ```
 
 ## Notes
-- Orders are simulated and no payment is taken.
+- Payments run in PayPal's sandbox (test money only); without PayPal credentials orders are simulated.
 - Each listing has at most one photo, hosted on ImgBB.
