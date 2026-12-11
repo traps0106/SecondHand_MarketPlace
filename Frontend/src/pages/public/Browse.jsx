@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { formatBHD, yearRange } from '../../utils/format';
 import { getParts } from '../../api/parts';
 import SaveButton from '../../components/SaveButton';
+import { rememberBrowse } from '../../utils/lastBrowse';
 
 // Nothing is filtered until the visitor chooses a filter.
 const EMPTY_FILTERS = {
@@ -71,6 +72,10 @@ export default function Browse() {
     // Typing or ticking a filter replaces the history entry, so Back leaves
     // Browse instead of stepping through every keystroke.
     const setDraft = (next) => setParams(writeFilters(typeof next === 'function' ? next(draft) : next), { replace: true });
+
+    // Remember these results for the "Back to browse" buttons.
+    const search = params.toString();
+    useEffect(() => rememberBrowse(search ? `?${search}` : ''), [search]);
 
     const [parts, setParts] = useState(null);
     const [loadError, setLoadError] = useState('');

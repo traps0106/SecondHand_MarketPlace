@@ -59,7 +59,7 @@ export default function PartDetails() {
 
     return (
         <div>
-            <BackButton to="/browse" label="Back to browse" />
+            <BackButton to="browse" label="Back to browse" />
 
             <div className="details-grid">
                 {part.imageUrl

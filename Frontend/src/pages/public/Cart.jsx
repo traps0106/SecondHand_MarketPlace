@@ -47,7 +47,7 @@ export default function Cart() {
 
     return (
         <div>
-            <BackButton to="/browse" label="Continue shopping" />
+            <BackButton to="browse" label="Back to browse" />
             <h2 className="page-heading">Shopping cart</h2>
             {error && <div className="banner" role="alert">{error}</div>}
 
