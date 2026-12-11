@@ -180,3 +180,44 @@ describe("dashboard figures", () => {
         assert.equal((await call("GET", "/api/admin/stats", { token: s.buyerToken })).status, 403);
     });
 });
+
+describe("revenue", () => {
+    test("reports fees, commissions, what sellers receive and each sale", async () => {
+        const res = await call("GET", "/api/admin/revenue", { token: s.staffToken });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        const r = res.body;
+        assert.deepEqual(r.rates, { serviceFee: 0.05, sellerCommission: 0.05 });
+        assert.deepEqual(r.period, {
+            orders: 1, sales: 41, buyerFees: 2.05, sellerCommissions: 2.05,
+            earnings: 4.1, buyersPaid: 43.05, paidToSellers: 38.95,
+        });
+        assert.equal(r.allTime.earnings, 4.1);
+        assert.equal(r.inProgress.earnings, 4.1); // not completed yet
+        assert.equal(r.settled.earnings, 0);
+        assert.equal(r.daily.length, 30);
+        assert.equal(r.daily.at(-1).earnings, 4.1);
+        assert.equal(r.topSellers[0].seller, "Sam Seller");
+        assert.equal(r.topSellers[0].sellerCommissions, 2.05);
+        const [sale] = r.transactions;
+        assert.equal(sale.seller, "Sam Seller");
+        assert.equal(sale.sellerReceives, 38.95);
+        assert.equal(sale.buyerPaid, 43.05);
+        assert.equal(sale.earnings, 4.1);
+    });
+
+    test("leaves cancelled orders out", async () => {
+        const [order] = (await call("GET", "/api/orders", { token: s.buyerToken })).body.items;
+        const cancel = await call("PATCH", `/api/orders/${order.id}/status`, { token: s.buyerToken, body: { status: "cancelled" } });
+        assert.equal(cancel.status, 200, JSON.stringify(cancel.body));
+        const r = (await call("GET", "/api/admin/revenue", { token: s.staffToken })).body;
+        assert.equal(r.period.orders, 0);
+        assert.equal(r.period.earnings, 0);
+        assert.equal(r.transactions.length, 0);
+    });
+
+    test("supports 7 and 90 days, rejects other ranges, and is admin-only", async () => {
+        assert.equal((await call("GET", "/api/admin/revenue?days=90", { token: s.staffToken })).body.daily.length, 90);
+        assert.equal((await call("GET", "/api/admin/revenue?days=5", { token: s.staffToken })).status, 400);
+        assert.equal((await call("GET", "/api/admin/revenue", { token: s.sellerToken })).status, 403);
+    });
+});
