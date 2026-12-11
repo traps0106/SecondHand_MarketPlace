@@ -30,7 +30,7 @@ export default function Cart() {
         try {
             const order = await placeOrder(cart.items.map(({ part, qty }) => ({ listingId: part.id, quantity: qty })));
             await clearCart().catch(() => {});
-            navigate('/order-confirmation', { state: { order } });
+            navigate('/order-confirmation', { state: { order }, replace: true });
         } catch (e) {
             setError(e.message);
             getCart().then(setCart).catch(() => {}); // show the latest stock
@@ -56,9 +56,9 @@ export default function Cart() {
             ) : (
                 <>
                     {cart.items.map(({ part, qty, lineTotal, stockIssue }) => (
-                        <section className="card" key={part.id} aria-label={part.name}>
+                        <section className="card clickable-card" key={part.id} aria-label={part.name}>
                             <h3 className="card-title">
-                                <Link to={`/parts/${part.id}`} className="text-link">{part.name}</Link>
+                                <Link to={`/parts/${part.id}`} className="card-link">{part.name}</Link>
                             </h3>
                             <p className="summary-line">
                                 {yearRange(part)} · {part.make} {part.model} · Seller: {part.seller}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { addToCart } from '../../api/cart';
 import { getWishlist, unsaveItem } from '../../api/wishlist';
@@ -41,11 +41,11 @@ export default function Wishlist() {
             )}
 
             {list.items.length === 0 ? (
-                <p>Nothing saved yet. <Link to="/browse" className="text-link">Browse parts</Link> and press “Save” on the ones you like.</p>
+                <p>Nothing saved yet. <Link to="/browse" className="text-link">Browse parts</Link> and press the bookmark on the ones you like.</p>
             ) : (
                 list.items.map(({ part }) => (
-                    <section className="card" key={part.id} aria-label={part.name}>
-                        <h3 className="card-title"><Link to={`/parts/${part.id}`} className="text-link">{part.name}</Link></h3>
+                    <section className="card clickable-card" key={part.id} aria-label={part.name}>
+                        <h3 className="card-title"><Link to={`/parts/${part.id}`} className="card-link">{part.name}</Link></h3>
                         <p className="summary-line">{yearRange(part)} · {part.make} {part.model} · Seller: {part.seller}</p>
                         <p className="summary-line">{formatBHD(part.price)} · {part.stock > 0 ? `${part.stock} in stock` : 'Currently unavailable'}</p>
                         <div className="inline-actions">

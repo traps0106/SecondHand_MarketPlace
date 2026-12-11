@@ -135,7 +135,9 @@ export default function MyListings() {
                                 </thead>
                                 <tbody>
                                     {listings.map((item) => (
-                                        <tr key={item.id}>
+                                        <tr key={item.id} className="clickable-row" tabIndex={0} aria-label={`Edit ${item.name}`}
+                                            onClick={() => navigate(`/account/listings/${item.id}/edit`)}
+                                            onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); navigate(`/account/listings/${item.id}/edit`); } }}>
                                             <td>
                                                 <strong>{item.name}</strong>
                                                 <div className="listing-meta">
@@ -158,7 +160,7 @@ export default function MyListings() {
                                                 <button
                                                     className="listing-action"
                                                     type="button"
-                                                    onClick={() => navigate(`/account/listings/${item.id}/edit`)}
+                                                    onClick={(e) => { e.stopPropagation(); navigate(`/account/listings/${item.id}/edit`); }}
                                                     aria-label={`Edit ${item.name}`}
                                                 >
                                                     Edit
@@ -166,7 +168,7 @@ export default function MyListings() {
                                                 <button
                                                     className="listing-delete"
                                                     type="button"
-                                                    onClick={() => { setPendingDelete(item); setActionError(''); }}
+                                                    onClick={(e) => { e.stopPropagation(); setPendingDelete(item); setActionError(''); }}
                                                     aria-label={`Delete ${item.name}`}
                                                 >
                                                     Delete
