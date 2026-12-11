@@ -9,6 +9,11 @@ export const yearRange = (p) => (p.yearFrom === p.yearTo ? `${p.yearFrom}` : `${
 export const formatDate = (d) =>
     new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
+// An active listing whose last unit has been bought. It is off the marketplace
+// until the seller adds stock again (Inventory), which puts it back on sale,
+// so it is shown as "Sold" rather than stored as a status of its own.
+export const isSoldOut = (listing) => listing.status === 'active' && listing.quantity < 1;
+
 // Order status as shown to people (the API uses pending | shipped | completed | cancelled).
 export const ORDER_STATUS_LABELS = {
     pending: 'Processing',

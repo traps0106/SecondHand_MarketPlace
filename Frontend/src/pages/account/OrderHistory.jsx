@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import useConfirm from '../../hooks/useConfirm';
+import { Link, useSearchParams } from 'react-router-dom';
 import { listMyOrders, setOrderStatus } from '../../api/orders';
 import OrderDetail, { StatusBadge } from '../../components/OrderTracking';
 import { ContactLinks, Rating, ReviewPanel } from '../../components/Rating';
@@ -11,7 +12,10 @@ export default function OrderHistory() {
     const [error, setError] = useState('');
     const [search, setSearch] = useState('');
     const [status, setStatus] = useState('all');
-    const [selectedId, setSelectedId] = useState(null);
+    // ?order=<id> (from Overview) opens that order straight away.
+    const [params] = useSearchParams();
+    const [selectedId, setSelectedId] = useState(params.get('order'));
+    const confirm = useConfirm();
     const [busy, setBusy] = useState(false);
 
     const load = useCallback(() => {
@@ -36,6 +40,17 @@ export default function OrderHistory() {
     }, [orders, search, status]);
 
     const selected = orders?.find((o) => o.id === selectedId) ?? null;
+
+    const cancelSelected = async () => {
+        const ok = await confirm({
+            title: `Cancel order ${orderNumber(selected.id)}?`,
+            message: 'The parts go back on sale.',
+            confirmLabel: 'Cancel order',
+            cancelLabel: 'Keep order',
+            tone: 'danger',
+        });
+        if (ok) change(selected, 'cancelled');
+    };
 
     const change = async (order, next) => {
         setBusy(true);
@@ -122,7 +137,7 @@ export default function OrderHistory() {
                     <div className="inline-actions">
                         {selected.status === 'pending' && (
                             <button type="button" className="btn-secondary" disabled={busy}
-                                onClick={() => window.confirm('Cancel this order? The parts go back on sale.') && change(selected, 'cancelled')}>
+                                onClick={cancelSelected}>
                                 Cancel order
                             </button>
                         )}

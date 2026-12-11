@@ -92,7 +92,8 @@ through the website.
 
 ### Suggested walkthrough
 1. **Browse parts** (`/browse`): search, filter and sort live listings from the database.
-2. Open a part, add it to the **cart** (`/cart`) and change quantities.
+2. Open a part (click anywhere on its card), add it to the **cart** and change quantities; the cart icon's badge
+   updates as you go. The bookmark icon in the header opens **Saved items**, the person icon **My account**.
 3. Sign in as a seller and open **My listings**: search, filter by moderation status, delete with confirmation.
 4. **Create listing**: submit empty to see validation, then submit a valid part, optionally with a photo. New listings start
    **In review** and only appear in Browse once approved (`status: "active"`).
@@ -107,8 +108,7 @@ through the website.
 ### Page map
 | Area | Routes |
 |---|---|
-| Public | `/browse`, `/parts/:id`, `/access-denied` |
-| Shopping (sign-in, with the account sidebar) | `/cart`, `/wishlist`, `/order-confirmation` |
+| Public | `/browse` (filters are kept in the URL), `/parts/:id`, `/cart`, `/saved` (saved items) and `/order-confirmation` (need sign-in), `/access-denied` |
 | Auth | `/login`, `/register`, `/forgot-password`, `/accept-invite` (from an invitation email) |
 | Account | `/account/overview`, `/listings`, `/listings/new`, `/listings/:id/edit`, `/inventory`, `/sold-items`, `/order-history`, `/personal-details`, `/security` |
 | Admin | `/admin/dashboard`, `/admin/users` (buyers and sellers), `/admin/moderation`, `/admin/administrators`, `/admin/audit-logs`, `/admin/account` |

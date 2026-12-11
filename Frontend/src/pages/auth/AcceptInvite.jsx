@@ -227,11 +227,10 @@ export default function AcceptInvite() {
                                     {busy ? 'Creating your account…' : 'Verify and create account'}
                                 </button>
                             </form>
-                            <p style={{ marginTop: '1rem' }}>
-                                <button type="button" className="text-button" onClick={() => { setErrors({}); setStep('details'); }}>
-                                    ← Back
-                                </button>
-                            </p>
+                            <button type="button" className="btn-secondary" style={{ width: '100%', marginTop: '0.75rem' }}
+                                onClick={() => { setErrors({}); setStep('details'); }}>
+                                Back to your details
+                            </button>
                         </>
                     )}
                 </div>

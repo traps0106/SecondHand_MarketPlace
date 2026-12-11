@@ -15,8 +15,9 @@
     <title>Parts Market</title>
   </head>
   <body>
-    <!-- A static header shown at once, before the app's JavaScript has loaded; React replaces it on start. -->
-    <div id="root"><div><header class="app-header public-header"><h1><a href="/browse" class="brand-link">Parts Market<span class="brand-tag">pre-loved car parts</span></a></h1><nav aria-label="Main" class="public-nav"><a href="/browse" class="public-nav-link">Browse parts</a><a href="/cart" class="public-nav-link">Cart</a><a href="/login" class="public-nav-link">Log in</a><a href="/register" class="btn-primary btn-link">Create account</a></nav></header></div></div>
+    <!-- A static copy of the signed-out SiteHeader, shown before the app's JavaScript has loaded; React replaces it on start.
+         Keep it in step with src/components/SiteHeader.jsx so the page doesn't shift when the app starts. -->
+    <div id="root"><div><header class="app-header site-header"><h1><a href="/browse" class="brand-link">Parts Market<span class="brand-tag">pre-loved car parts</span></a></h1><nav aria-label="Main" class="public-nav"><div class="mini-cart"><span class="icon-link" aria-hidden="true"></span></div><a href="/login" class="public-nav-link">Log in</a><a href="/register" class="btn-primary btn-link">Create account</a></nav></header></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -1,43 +1,32 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { isAdmin, isSignedIn } from '../auth';
-import { getWishlistIds, saveItem, unsaveItem } from '../api/wishlist';
-
-// One request per page load for "which parts have I saved", shared by every button.
-let idsPromise = null;
-const loadIds = () => {
-    idsPromise ??= getWishlistIds()
-        .then((ids) => new Set(ids))
-        .catch(() => {
-            idsPromise = null;
-            return new Set();
-        });
-    return idsPromise;
-};
+import { isAdmin, isSignedIn, rememberReturnPath } from '../auth';
+import { BookmarkIcon } from './Icons';
+import { ensureSavedIds, saveItem, unsaveItem } from '../api/wishlist';
+import { useSavedIds } from '../store/savedItems';
 
 // "Save" / "Saved" toggle for a part. Signed-out visitors are sent to log in.
+// The saved state comes from the shared store, so removing an item on the
+// Saved items page (or anywhere else) updates every button at once.
 export default function SaveButton({ partId, name }) {
     const navigate = useNavigate();
-    const [saved, setSaved] = useState(false);
+    const { ids } = useSavedIds();
+    const saved = ids.has(partId);
     const [busy, setBusy] = useState(false);
+    const signedIn = isSignedIn();
 
     useEffect(() => {
-        if (isSignedIn()) loadIds().then((ids) => setSaved(ids.has(partId)));
-    }, [partId]);
+        if (signedIn) ensureSavedIds().catch(() => {});
+    }, [signedIn]);
 
     const toggle = async () => {
-        if (!isSignedIn()) return navigate('/login');
+        if (!isSignedIn()) {
+            rememberReturnPath(window.location.pathname + window.location.search);
+            return navigate('/login');
+        }
         setBusy(true);
         try {
-            const ids = await loadIds();
-            if (saved) {
-                await unsaveItem(partId);
-                ids.delete(partId);
-            } else {
-                await saveItem(partId);
-                ids.add(partId);
-            }
-            setSaved(!saved);
+            await (saved ? unsaveItem(partId) : saveItem(partId)); // updates the shared store
         } catch {
             /* leave the button as it was */
         } finally {
@@ -57,7 +46,7 @@ export default function SaveButton({ partId, name }) {
             aria-label={`${saved ? 'Remove' : 'Save'} ${name} ${saved ? 'from' : 'to'} saved items`}
             onClick={toggle}
         >
-            {saved ? '♥ Saved' : '♡ Save'}
+            <BookmarkIcon filled={saved} /> {saved ? 'Saved' : 'Save'}
         </button>
     );
 }

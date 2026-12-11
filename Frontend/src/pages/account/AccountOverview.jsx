@@ -8,7 +8,8 @@ import OrderRow from '../../components/OrderRow';
 import useOrderUpdates from '../../hooks/useOrderUpdates';
 import { getSeller } from '../../api/sellers';
 import { Rating } from '../../components/Rating';
-import { formatAmount } from '../../utils/format';
+import ListingStatus from '../../components/ListingStatus';
+import { formatAmount, isSoldOut } from '../../utils/format';
 
 // Account dashboard. Sellers also see their listings and received orders.
 export default function AccountOverview() {
@@ -60,7 +61,8 @@ export default function AccountOverview() {
             <>
                     <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                         {stat('Listings', listings?.length)}
-                        {stat('Active', listings?.filter((l) => l.status === 'active').length)}
+                        {stat('Active', listings?.filter((l) => l.status === 'active' && !isSoldOut(l)).length)}
+                        {stat('Sold', listings?.filter(isSoldOut).length)}
                         {stat('In review', listings?.filter((l) => l.status === 'pending').length)}
                         {stat('Orders to ship', sold?.filter((o) => o.status === 'pending').length)}
                     </div>
@@ -83,7 +85,7 @@ export default function AccountOverview() {
                                             </td>
                                             <td>{formatAmount(item.price)}</td>
                                             <td>{item.quantity}</td>
-                                            <td><span className="status-badge">{statusLabel(item.status)}</span></td>
+                                            <td><ListingStatus listing={item} statusLabel={statusLabel} /></td>
                                             <td><Link to={`/account/listings/${item.id}/edit`} className="text-link" aria-label={`Edit ${item.name}`}>Edit</Link></td>
                                         </tr>
                                     ))}

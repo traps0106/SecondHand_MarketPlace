@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { formatBHD, yearRange } from '../../utils/format';
 import { getParts } from '../../api/parts';
 import SaveButton from '../../components/SaveButton';
 import { Rating } from '../../components/Rating';
 import useAutoRefresh from '../../hooks/useAutoRefresh';
+import { rememberBrowse } from '../../utils/lastBrowse';
 
-const DEFAULT_FILTERS = {
+// Nothing is filtered until the visitor chooses a filter.
+const EMPTY_FILTERS = {
     query: '',
     sort: 'newest',
     categories: [],
@@ -14,15 +16,27 @@ const DEFAULT_FILTERS = {
     year: '',
     conditions: [],
     min: '',
-    max: '40',
-};
-
-const EMPTY_FILTERS = {
-    ...DEFAULT_FILTERS,
-    categories: [],
-    conditions: [],
     max: '',
 };
+
+// Filters live in the address (?q=…&cat=…), so Back from a part, a refresh or
+// a shared link shows the same results instead of resetting them.
+const PARAM = { query: 'q', sort: 'sort', make: 'make', year: 'year', min: 'min', max: 'max' };
+const LIST_PARAM = { categories: 'cat', conditions: 'cond' };
+
+function readFilters(params) {
+    const f = { ...EMPTY_FILTERS };
+    for (const [key, name] of Object.entries(PARAM)) f[key] = params.get(name) ?? EMPTY_FILTERS[key];
+    for (const [key, name] of Object.entries(LIST_PARAM)) f[key] = params.getAll(name);
+    return f;
+}
+
+function writeFilters(f) {
+    const params = new URLSearchParams();
+    for (const [key, name] of Object.entries(PARAM)) if (f[key] !== '' && f[key] !== EMPTY_FILTERS[key]) params.set(name, f[key]);
+    for (const [key, name] of Object.entries(LIST_PARAM)) f[key].forEach((v) => params.append(name, v));
+    return params;
+}
 
 const YEARS = Array.from({ length: 2026 - 2010 + 1 }, (_, i) => String(2026 - i));
 
@@ -54,8 +68,16 @@ function applyFilters(parts, f) {
 
 export default function Browse() {
     // Filters apply live as you change them; the Search / Apply buttons just confirm.
-    const [draft, setDraft] = useState(DEFAULT_FILTERS);
+    const [params, setParams] = useSearchParams();
+    const draft = useMemo(() => readFilters(params), [params]);
     const applied = draft;
+    // Typing or ticking a filter replaces the history entry, so Back leaves
+    // Browse instead of stepping through every keystroke.
+    const setDraft = (next) => setParams(writeFilters(typeof next === 'function' ? next(draft) : next), { replace: true });
+
+    // Remember these results for the "Back to browse" buttons.
+    const search = params.toString();
+    useEffect(() => rememberBrowse(search ? `?${search}` : ''), [search]);
 
     const [parts, setParts] = useState(null);
     const [loadError, setLoadError] = useState('');
@@ -141,11 +163,11 @@ export default function Browse() {
                     <div className="price-inputs">
                         <div>
                             <label htmlFor="price-min" className="sr-only">Minimum price in BHD</label>
-                            <input id="price-min" type="number" min="0" className="form-input" placeholder="Min 0" value={draft.min} onChange={(e) => update({ min: e.target.value })} />
+                            <input id="price-min" type="number" min="0" className="form-input" placeholder="Min" value={draft.min} onChange={(e) => update({ min: e.target.value })} />
                         </div>
                         <div>
                             <label htmlFor="price-max" className="sr-only">Maximum price in BHD</label>
-                            <input id="price-max" type="number" min="0" className="form-input" placeholder="Max 40" value={draft.max} onChange={(e) => update({ max: e.target.value })} />
+                            <input id="price-max" type="number" min="0" className="form-input" placeholder="Max" value={draft.max} onChange={(e) => update({ max: e.target.value })} />
                         </div>
                     </div>
                 </fieldset>
@@ -220,22 +242,22 @@ export default function Browse() {
                 ) : (
                     <ul className="part-grid">
                         {results.map((p, i) => (
-                            <li key={p.id} className="part-card">
+                            <li key={p.id} className="part-card clickable-card">
                                 {p.imageUrl
                                     ? <img className="photo-placeholder part-photo" src={p.imageUrl} alt="" width="300" height="140"
                                         loading={i < 4 ? 'eager' : 'lazy'} fetchPriority={i < 2 ? 'high' : 'auto'} decoding="async" />
                                     : <div className="photo-placeholder" aria-hidden="true"><span>⚙</span></div>}
                                 <div className="part-card-body">
-                                    <h4 className="part-card-title">{p.name}</h4>
+                                    {/* The title link stretches over the whole card, so any part of it opens the part. */}
+                                    <h4 className="part-card-title">
+                                        <Link to={`/parts/${p.id}`} className="card-link">{p.name}</Link>
+                                    </h4>
                                     <p className="listing-meta">{yearRange(p)} · {p.make} {p.model} · {p.partNumber ?? p.id}</p>
                                     <p className="listing-meta">
                                         <span className="tag">{p.condition}</span> {p.stock > 0 ? 'In stock' : 'Out of stock'}
                                     </p>
                                     <p className="price-card">{formatBHD(p.price)}</p>
                                     <p className="listing-meta seller-line">sold by {p.seller} <Rating rating={p.sellerRating} /></p>
-                                    <Link to={`/parts/${p.id}`} className="btn-secondary btn-link btn-block" aria-label={`View details for ${p.name}`}>
-                                        Take a look
-                                    </Link>
                                     <SaveButton partId={p.id} name={p.name} />
                                 </div>
                             </li>

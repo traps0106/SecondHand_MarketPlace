@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { getOrder } from '../../api/orders';
 import OrderDetail from '../../components/OrderTracking';
@@ -21,7 +21,8 @@ export default function OrderConfirmation() {
     }, [orders]);
     useOrderUpdates(orders, reload);
 
-    if (!placed) return <Navigate to="/browse" replace />;
+    // Reached by Back or a refresh, there is no fresh order to show: open the order history instead.
+    if (!placed) return <Navigate to="/account/order-history" replace />;
 
     const allDone = orders.every((o) => o.status === 'completed');
 

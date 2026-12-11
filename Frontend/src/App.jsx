@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import PublicLayout from './components/PublicLayout';
 import PageLoading from './components/PageLoading';
+import { ConfirmProvider } from './components/ConfirmDialog';
+import { GuestOnly, ScrollToTop } from './components/RouteHelpers';
 
 // The catalogue (the landing page) is in the main bundle; every other page is
 // loaded on demand, so a first visit downloads only what it needs.
@@ -45,6 +47,8 @@ const AdminAccount = lazy(() => import('./pages/admin/AdminAccount'));
 export default function App() {
   return (
     <BrowserRouter>
+      <ConfirmProvider>
+      <ScrollToTop />
       <Suspense fallback={<PageLoading />}>
       <Routes>
         {/* Public / Buyer Routes */}
@@ -55,17 +59,21 @@ export default function App() {
           <Route path="/access-denied" element={<AccessDenied />} />
           <Route path="*" element={<NotFound />} />
         </Route>
-        {/* Shopping pages for signed-in users, shown with the account sidebar */}
-        <Route element={<DashboardLayout isAdmin={false} />}>
+        <Route element={<PublicLayout requireAuth />}>
           <Route path="/cart" element={<Cart />} />
-          <Route path="/wishlist" element={<Wishlist />} />
           <Route path="/order-confirmation" element={<OrderConfirmation />} />
+          <Route path="/saved" element={<Wishlist />} />
         </Route>
 
-        {/* Auth Routes */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
+        {/* Earlier addresses of Saved items */}
+        <Route path="/wishlist" element={<Navigate to="/saved" replace />} />
+
+        {/* Auth Routes (signed-in users are sent to their home page) */}
+        <Route element={<GuestOnly />}>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+        </Route>
         <Route path="/accept-invite" element={<AcceptInvite />} />
 
         {/* User / Seller Portal */}
@@ -78,6 +86,7 @@ export default function App() {
           <Route path="inventory" element={<Inventory />} />
           <Route path="sold-items" element={<SoldItems />} />
           <Route path="order-history" element={<OrderHistory />} />
+          <Route path="saved" element={<Navigate to="/saved" replace />} />
           <Route path="personal-details" element={<PersonalDetails />} />
           <Route path="security" element={<Security />} />
           <Route path="*" element={<Navigate to="overview" replace />} />
@@ -100,6 +109,7 @@ export default function App() {
 
       </Routes>
       </Suspense>
+      </ConfirmProvider>
     </BrowserRouter>
   );
 }

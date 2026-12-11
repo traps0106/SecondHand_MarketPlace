@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { deleteListing, listMyListings } from '../../api/seller';
 import useMeta from '../../hooks/useMeta';
 import { formatAmount } from '../../utils/format';
+import ListingStatus from '../../components/ListingStatus';
 
 const NOTICES = {
     created: 'Listing submitted for review. It will appear in Browse once an administrator approves it.',
@@ -135,7 +136,9 @@ export default function MyListings() {
                                 </thead>
                                 <tbody>
                                     {listings.map((item) => (
-                                        <tr key={item.id}>
+                                        <tr key={item.id} className="clickable-row" tabIndex={0} aria-label={`Edit ${item.name}`}
+                                            onClick={() => navigate(`/account/listings/${item.id}/edit`)}
+                                            onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); navigate(`/account/listings/${item.id}/edit`); } }}>
                                             <td>
                                                 <strong>{item.name}</strong>
                                                 <div className="listing-meta">
@@ -146,7 +149,7 @@ export default function MyListings() {
                                             <td>{formatAmount(item.price)}</td>
                                             <td>{item.quantity}</td>
                                             <td>
-                                                <span className="status-badge">{statusLabel(item.status)}</span>
+                                                <ListingStatus listing={item} statusLabel={statusLabel} />
                                                 {item.status === 'rejected' && item.moderationNote && (
                                                     <p className="moderation-note" style={{ maxWidth: '18rem' }}>
                                                         <strong>Why:</strong> {item.moderationNote}
@@ -158,7 +161,7 @@ export default function MyListings() {
                                                 <button
                                                     className="listing-action"
                                                     type="button"
-                                                    onClick={() => navigate(`/account/listings/${item.id}/edit`)}
+                                                    onClick={(e) => { e.stopPropagation(); navigate(`/account/listings/${item.id}/edit`); }}
                                                     aria-label={`Edit ${item.name}`}
                                                 >
                                                     Edit
@@ -166,7 +169,7 @@ export default function MyListings() {
                                                 <button
                                                     className="listing-delete"
                                                     type="button"
-                                                    onClick={() => { setPendingDelete(item); setActionError(''); }}
+                                                    onClick={(e) => { e.stopPropagation(); setPendingDelete(item); setActionError(''); }}
                                                     aria-label={`Delete ${item.name}`}
                                                 >
                                                     Delete

@@ -40,7 +40,7 @@ export default function Register() {
                     accountType: values.sellerName.trim() ? 'seller' : 'buyer',
                     phone: values.contact.trim() || undefined,
                 });
-                navigate('/login', { state: { registered: true } });
+                navigate('/login', { state: { registered: true }, replace: true });
                 return;
             } catch (err) {
                 // Server-side problems (duplicate email, weak password, ...) show on the field.
@@ -128,7 +128,7 @@ export default function Register() {
                         </div>
                         {error('terms')}
                     </div>
-                    <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.75rem' }}>Let's Role!</button>
+                    <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.75rem' }}>Let's Roll!</button>
                 </form>
                 <p style={{ marginTop: '1rem', fontSize: '0.875rem' }}>
                     <Link to="/login" className="text-link">Already registered? Log in</Link>

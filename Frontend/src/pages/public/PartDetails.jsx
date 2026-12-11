@@ -8,6 +8,7 @@ import { placeOrder as createOrder } from '../../api/orders';
 import SaveButton from '../../components/SaveButton';
 import { SellerCard } from '../../components/Rating';
 import NotFound from './NotFound';
+import BackButton from '../../components/BackButton';
 
 export default function PartDetails() {
     const { id } = useParams();
@@ -40,7 +41,7 @@ export default function PartDetails() {
         setOrdering(true);
         try {
             const order = await createOrder([{ listingId: part.id, quantity: qty }]);
-            navigate('/order-confirmation', { state: { order } });
+            navigate('/order-confirmation', { state: { order }, replace: true });
         } catch (e) {
             setCartMsg({ ok: false, text: e.message });
             getPart(id).then((p) => p && setPart(p)).catch(() => {}); // refresh stock
@@ -59,9 +60,7 @@ export default function PartDetails() {
 
     return (
         <div>
-            <p className="page-heading">
-                <Link to="/browse" className="text-link">← Back to results</Link>
-            </p>
+            <BackButton to="browse" label="Back to browse" />
 
             <div className="details-grid">
                 {part.imageUrl
@@ -117,7 +116,6 @@ export default function PartDetails() {
 
                     {isAdmin() ? (
                         <div className="delete-actions">
-                            <Link to="/browse" className="btn-secondary btn-link">Back to results</Link>
                             <Link to="/admin/moderation" className="btn-secondary btn-link">Open listing moderation</Link>
                         </div>
                     ) : (
@@ -141,7 +139,6 @@ export default function PartDetails() {
                             <Link to="/login" className="btn-primary btn-link">Log in to order</Link>
                         )}
                         <SaveButton partId={part.id} name={part.name} />
-                        <Link to="/browse" className="btn-secondary btn-link">Back to results</Link>
                     </div>
 
                     </>
