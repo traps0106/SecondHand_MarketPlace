@@ -42,3 +42,20 @@ export const LogoutIcon = () => (
         <path d="M5 12h11" />
     </svg>
 );
+
+// Shop front with an awning: "browse the marketplace".
+export const StoreIcon = () => (
+    <svg {...base}>
+        <path d="M3.5 9.5 5 4h14l1.5 5.5" />
+        <path d="M3.5 9.5a2.8 2.8 0 0 0 5.67 0 2.8 2.8 0 0 0 5.66 0 2.8 2.8 0 0 0 5.67 0" />
+        <path d="M5 12.2V20h14v-7.8" />
+        <path d="M10 20v-4.5h4V20" />
+    </svg>
+);
+
+export const ArrowLeftIcon = () => (
+    <svg {...base} width={18} height={18}>
+        <path d="M19 12H5" />
+        <path d="M11 18l-6-6 6-6" />
+    </svg>
+);

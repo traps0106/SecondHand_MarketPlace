@@ -3,7 +3,8 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getCurrentUser, isAdmin, isSignedIn, signOut } from '../auth';
 import { getCart } from '../api/cart';
 import { useCartCount } from '../store/cartCount';
-import { BookmarkIcon, CartIcon, LogoutIcon, UserIcon } from './Icons';
+import { BookmarkIcon, LogoutIcon, StoreIcon, UserIcon } from './Icons';
+import MiniCart from './MiniCart';
 
 // One header for the whole site, so moving between the shop, the account
 // pages and the admin portal always keeps the same navigation.
@@ -15,6 +16,7 @@ export default function SiteHeader({ portal }) {
     const admin = isAdmin();
     const user = getCurrentUser();
     const { count, bump } = useCartCount();
+    const onBrowse = location.pathname === '/browse';
     const path = location.pathname;
 
     // Load the cart once per sign-in so the badge is right on every page.
@@ -41,29 +43,30 @@ export default function SiteHeader({ portal }) {
             </h1>
 
             <nav aria-label="Main" className="public-nav">
-                {path !== '/browse' && (
-                    <Link to="/browse" className="public-nav-link">{admin ? 'View marketplace' : 'Browse parts'}</Link>
+                {/* Order: browse → saved → cart → account, so the two shopping
+                    icons sit together and the cart is next to the account. */}
+                {!onBrowse && (
+                    <Link to="/browse" className="icon-link" title={admin ? 'View marketplace' : 'Browse parts'}
+                        aria-label={admin ? 'View marketplace' : 'Browse parts'}>
+                        <StoreIcon />
+                    </Link>
                 )}
 
                 {admin ? (
                     portal !== 'admin' && <Link to="/admin/dashboard" className="btn-primary btn-link">Admin portal</Link>
                 ) : (
                     <>
-                        <NavLink to="/cart" className={() => iconClass(path === '/cart')} title="Cart"
-                            aria-label={`Cart, ${count} ${count === 1 ? 'item' : 'items'}`}>
-                            <CartIcon />
-                            {count > 0 && <span key={bump} className="icon-badge" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
-                        </NavLink>
                         {signedIn && (
-                            <>
-                                <NavLink to="/account/saved" className={() => iconClass(onSaved)} title="Saved items" aria-label="Saved items">
-                                    <BookmarkIcon filled={onSaved} />
-                                </NavLink>
-                                <NavLink to="/account/overview" className={() => iconClass(onAccount)} title="My account"
-                                    aria-label={`My account${user?.name ? ` (${user.name})` : ''}`}>
-                                    <UserIcon />
-                                </NavLink>
-                            </>
+                            <NavLink to="/account/saved" className={() => iconClass(onSaved)} title="Saved items" aria-label="Saved items">
+                                <BookmarkIcon filled={onSaved} />
+                            </NavLink>
+                        )}
+                        <MiniCart />
+                        {signedIn && (
+                            <NavLink to="/account/overview" className={() => iconClass(onAccount)} title="My account"
+                                aria-label={`My account${user?.name ? ` (${user.name})` : ''}`}>
+                                <UserIcon />
+                            </NavLink>
                         )}
                     </>
                 )}
