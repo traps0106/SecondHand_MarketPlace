@@ -120,7 +120,7 @@ export default function Register() {
                         </div>
                         {error('terms')}
                     </div>
-                    <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.75rem' }}>Let's Role!</button>
+                    <button type="submit" className="btn-primary" style={{ width: '100%', padding: '0.75rem' }}>Let's Roll!</button>
                 </form>
                 <p style={{ marginTop: '1rem', fontSize: '0.875rem' }}>
                     <Link to="/login" className="text-link">Already registered? Log in</Link>
