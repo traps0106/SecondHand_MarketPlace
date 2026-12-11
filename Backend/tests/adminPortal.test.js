@@ -161,7 +161,13 @@ describe("dashboard figures", () => {
         assert.equal(st.listings.byStatus.active, 1);
         assert.equal(st.orders.total, 1);
         assert.equal(st.orders.inPeriod, 1);
-        assert.equal(st.orders.revenueInPeriod, 41);
+        assert.equal(st.orders.revenueInPeriod, 41); // value of the parts sold
+        // The marketplace earns 5% from the buyer and 5% from the seller.
+        assert.equal(st.orders.feesInPeriod, 2.05);
+        assert.equal(st.orders.commissionsInPeriod, 2.05);
+        assert.equal(st.orders.earningsInPeriod, 4.1);
+        assert.equal(st.orders.lifetimeEarnings, 4.1);
+        assert.equal(st.daily.at(-1).earnings, 4.1);
         assert.equal(st.daily.length, 30);
         assert.equal(st.daily.at(-1).orders, 1);
         assert.equal(st.daily.reduce((n, d) => n + d.signups, 0), 2);

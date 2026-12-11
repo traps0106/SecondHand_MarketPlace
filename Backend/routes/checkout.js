@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { bhdToUsdCents, centsToUsd, getPaymentHoldMs, getPayPalConfig, PAYMENT_CURRENCY } from "../config/payments.js";
+import { bhdToUsdCents, centsToUsd, getPaymentHoldMs, getPayPalConfig, getServiceFeeRate, PAYMENT_CURRENCY } from "../config/payments.js";
 import { forbidAdmins } from "../middleware/authorize.js";
 import { requireUser } from "../middleware/currentUser.js";
 import {
@@ -56,12 +56,17 @@ const toMilli = (bhd) => Math.round(bhd * 1000);
 // Sends the checkout's orders back with the totals the page shows.
 async function summary(res, status, docs, extra = {}) {
     const orders = await ordersApi(docs, docs[0].buyerId);
-    const totalBhd = orders.reduce((n, o) => n + toMilli(o.totalAmount), 0) / 1000;
+    const subtotalBhd = orders.reduce((n, o) => n + toMilli(o.totalAmount), 0) / 1000;
+    const serviceFeeBhd = orders.reduce((n, o) => n + toMilli(o.serviceFee), 0) / 1000;
+    const totalBhd = orders.reduce((n, o) => n + toMilli(o.buyerTotal), 0) / 1000;
     const cents = docs.reduce((n, d) => n + Math.round(Number(d.payment?.amountUsd ?? 0) * 100), 0);
     res.status(status).json({
         checkoutId: docs[0].payment.checkoutId,
         paypalOrderId: docs[0].payment.paypalOrderId ?? null,
         status: docs.every((d) => d.payment.status === PAYMENT_STATUS.CAPTURED) ? "paid" : docs[0].payment.status,
+        subtotalBhd,
+        serviceFeeBhd,
+        serviceFeeRate: orders[0].serviceFeeRate,
         totalBhd,
         amount: { currency: PAYMENT_CURRENCY, value: centsToUsd(cents) },
         holdUntil: docs[0].payment.holdUntil,
@@ -88,8 +93,10 @@ router.post("/", async (req, res) => {
     const docs = await findCheckoutDocs(created[0].payment.checkoutId, req.user._id);
     const checkoutId = docs[0].payment.checkoutId;
 
-    // Each order's share in US cents; the PayPal total is their exact sum.
-    const usdByOrderId = new Map(docs.map((d) => [d._id, centsToUsd(bhdToUsdCents(Number(d.totalAmount.toString())))]));
+    // Each order's share in US cents (items + service fee); the PayPal total is
+    // their exact sum, and a refund returns exactly that order's share.
+    const buyerTotal = (d) => Number(d.totalAmount.toString()) + Number(d.serviceFee?.toString() ?? 0);
+    const usdByOrderId = new Map(docs.map((d) => [d._id, centsToUsd(bhdToUsdCents(buyerTotal(d)))]));
     const totalCents = [...usdByOrderId.values()].reduce((n, v) => n + Math.round(Number(v) * 100), 0);
     const parts = docs.flatMap((d) => d.items.map((i) => `${i.title} x${i.quantity}`)).join(", ");
 
@@ -97,7 +104,7 @@ router.post("/", async (req, res) => {
         const paypalOrder = await createPayPalOrder({
             referenceId: checkoutId,
             amountUsd: centsToUsd(totalCents),
-            description: `Parts Market: ${parts}`,
+            description: `Parts Market: ${parts} (incl. ${Math.round(getServiceFeeRate() * 100)}% service fee)`,
         });
         await attachPayPalOrder(checkoutId, paypalOrder.id, usdByOrderId);
     } catch (err) {

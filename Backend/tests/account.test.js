@@ -256,7 +256,9 @@ describe("orders: seller view, tracking and cancelling", () => {
         const res = await order(u.buyer.token, [{ listingId: a, quantity: 2 }, { listingId: b, quantity: 1 }]);
         assert.equal(res.status, 201);
         assert.equal(res.body.orders.length, 2);
-        assert.equal(res.body.grandTotal, 30);
+        // 30.000 of parts plus the buyer's 5% service fee on each seller's order.
+        assert.equal(res.body.grandTotal, 31.5);
+        assert.equal(res.body.orders.reduce((n, o) => n + o.totalAmount, 0), 30);
         assert.deepEqual(res.body.history.map((h) => h.status), ["pending"]);
 
         const sold = await call("GET", "/api/orders/sold", { token: u.seller.token });

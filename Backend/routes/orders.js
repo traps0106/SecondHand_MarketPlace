@@ -38,7 +38,8 @@ router.post("/", async (req, res) => {
         // One order per seller. The first is returned at the top level (the usual
         // single-seller case); `orders` lists all of them.
         const orders = await placeOrder(req.user._id, lines);
-        const grandTotal = orders.reduce((sum, o) => sum + Math.round(o.totalAmount * 1000), 0) / 1000;
+        // What the buyer pays across all sellers: item totals plus service fees.
+        const grandTotal = orders.reduce((sum, o) => sum + Math.round(o.buyerTotal * 1000), 0) / 1000;
         res.status(201).location(`${req.baseUrl}/${orders[0].id}`).json({ ...orders[0], orders, grandTotal });
     } catch (err) {
         if (err instanceof PurchaseError) return res.status(err.status).json({ error: err.message });

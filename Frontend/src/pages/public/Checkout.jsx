@@ -8,6 +8,7 @@ import PartThumb from '../../components/PartThumb';
 import PayPalCheckout from '../../components/PayPalCheckout';
 import useMeta from '../../hooks/useMeta';
 import { bhdToUsd, formatBHD, formatUSD, yearRange } from '../../utils/format';
+import { checkoutTotals, percent } from '../../utils/fees';
 
 // Checkout: review the order, then pay.
 //   /checkout                       -> everything in the cart
@@ -41,7 +42,10 @@ export default function Checkout() {
         };
     }, [buyNowId, buyNowQty]);
 
-    const total = useMemo(() => Math.round((lines ?? []).reduce((n, l) => n + l.lineTotal, 0) * 1000) / 1000, [lines]);
+    // Subtotal, the buyer's service fee and the total, worked out like the server does.
+    const feeRate = meta?.serviceFeeRate ?? null;
+    const totals = useMemo(() => checkoutTotals(lines ?? [], feeRate ?? 0), [lines, feeRate]);
+    const total = totals.total;
     const count = (lines ?? []).reduce((n, l) => n + l.qty, 0);
     const sellers = new Set((lines ?? []).map((l) => l.part.seller)).size;
     const blocked = (lines ?? []).some((l) => l.stockIssue === 'out_of_stock');
@@ -116,9 +120,11 @@ export default function Checkout() {
                 </ul>
 
                 <dl className="summary-totals">
-                    <dt>Items</dt><dd>{count}</dd>
+                    <dt>Subtotal ({count} {count === 1 ? 'item' : 'items'})</dt><dd>{formatBHD(totals.subtotal)}</dd>
+                    <dt>Service fee{feeRate !== null && ` (${percent(feeRate)})`}</dt>
+                    <dd>{feeRate === null ? '…' : formatBHD(totals.serviceFee)}</dd>
                     <dt>Delivery</dt><dd>Arranged with the seller</dd>
-                    <dt className="summary-grand">Total</dt><dd className="summary-grand">{formatBHD(total)}</dd>
+                    <dt className="summary-grand">Total</dt><dd className="summary-grand">{feeRate === null ? '…' : formatBHD(total)}</dd>
                     {payments && (
                         <>
                             <dt>Charged by PayPal</dt>
@@ -129,6 +135,9 @@ export default function Checkout() {
                 {sellers > 1 && (
                     <p className="listing-meta">These parts come from {sellers} sellers: you pay once, and each seller gets their own order.</p>
                 )}
+                <p className="listing-meta">
+                    The service fee keeps Parts Market running: it covers secure payment and buyer support.
+                </p>
             </section>
 
             <section className="card order-total-card" aria-labelledby="pay-title">
@@ -137,6 +146,8 @@ export default function Checkout() {
                     <p className="summary-line" role="alert">
                         Some parts are no longer in stock. {buyNowId ? 'Go back to the part.' : 'Remove them from your cart to continue.'}
                     </p>
+                ) : feeRate === null ? (
+                    <p className="listing-meta">Loading…</p>
                 ) : payments ? (
                     <>
                         <p className="listing-meta">Your parts are held for {payments.holdMinutes} minutes while you pay with PayPal.</p>

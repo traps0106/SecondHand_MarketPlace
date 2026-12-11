@@ -92,6 +92,8 @@ export default function AdminDashboard() {
                         <StatTile label={`Orders (${days} days)`} value={count(s.orders.inPeriod)} sub={`${count(s.orders.total)} all time`} />
                         <StatTile label={`Order value (${days} days)`} value={bhd(s.orders.revenueInPeriod)}
                             sub={`${bhd(s.orders.lifetimeRevenue)} all time · excludes cancelled`} />
+                        <StatTile label={`Marketplace earnings (${days} days)`} value={bhd(s.orders.earningsInPeriod ?? 0)}
+                            sub={`${bhd(s.orders.feesInPeriod ?? 0)} buyer fees + ${bhd(s.orders.commissionsInPeriod ?? 0)} seller commissions · ${bhd(s.orders.lifetimeEarnings ?? 0)} all time`} />
                     </div>
 
                     <div className="chart-grid">
@@ -107,6 +109,11 @@ export default function AdminDashboard() {
                             <h3 className="card-title">Order value per day (BHD)</h3>
                             <ColumnChart data={s.daily} valueKey="revenue" valueLabel="BHD" format={bhdAxis}
                                 summary={`Order value per day: ${bhd(s.orders.revenueInPeriod)} over ${days} days`} />
+                        </section>
+                        <section className="card">
+                            <h3 className="card-title">Marketplace earnings per day (BHD)</h3>
+                            <ColumnChart data={s.daily} valueKey="earnings" valueLabel="BHD earned" format={bhdAxis}
+                                summary={`Marketplace earnings per day: ${bhd(s.orders.earningsInPeriod ?? 0)} over ${days} days`} />
                         </section>
                         <section className="card">
                             <h3 className="card-title">Orders by status (all time)</h3>
