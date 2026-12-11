@@ -193,7 +193,13 @@ Parts Market earns money from both sides of each sale, worked out per seller ord
 Example: parts worth BHD 41.000. The buyer pays 41.000 + 2.050 = **43.050** (through PayPal), the seller earns
 41.000 − 2.050 = **38.950**, and the marketplace keeps **4.100**. Cancelled orders earn nothing: the buyer is refunded in
 full (items and fee). Sellers see their commission on Sold items and a preview on the listing form; only the order's
-seller ever sees its commission. The admin dashboard shows marketplace earnings (fees + commissions) per day.
+seller ever sees its commission.
+
+- **Admin → Revenue** (`GET /api/admin/revenue?days=7|30|90`): earnings for the period and all time, split into buyer
+  fees and seller commissions; what buyers paid and what sellers received; settled (completed) vs in-progress earnings
+  and refunds; earnings per day; top sellers by commission; and every sale with its split.
+- **Seller → Sold items**: what they earned in total, settled and on the way, plus a "You earn" figure on each order
+  (an 18.000 sale shows 17.100). The account overview shows the total earned.
 
 ### Listing photos
 `POST` and `PATCH` on `/api/seller/listings` accept JSON, or `multipart/form-data` with the same fields plus one
