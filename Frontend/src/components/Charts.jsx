@@ -101,17 +101,17 @@ export function ColumnChart({ data, valueKey, valueLabel, format = compact, summ
 }
 
 // Horizontal bars for a handful of categories: name, bar, value at the tip.
-export function BarList({ rows, emptyText = 'Nothing yet.' }) {
+export function BarList({ rows, emptyText = 'Nothing yet.', format = (n) => n.toLocaleString('en-GB') }) {
     const max = Math.max(...rows.map((r) => r.value), 0);
     if (!rows.length || max === 0) return <p className="empty-state">{emptyText}</p>;
     return (
         <ul className="hbar-list">
             {rows.map((r) => (
-                <li key={r.label} className="hbar-row" title={`${r.label}: ${r.value}`}>
+                <li key={r.label} className="hbar-row" title={`${r.label}: ${format(r.value)}`}>
                     <span>{r.label}</span>
                     <span className="hbar-track">
                         <span className="hbar-fill" style={{ width: `calc(${(r.value / max) * 100}% - 2.5rem)` }} />
-                        <span className="hbar-value">{r.value.toLocaleString('en-GB')}</span>
+                        <span className="hbar-value">{format(r.value)}</span>
                     </span>
                 </li>
             ))}

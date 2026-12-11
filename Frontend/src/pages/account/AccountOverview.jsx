@@ -9,7 +9,8 @@ import useOrderUpdates from '../../hooks/useOrderUpdates';
 import { getSeller } from '../../api/sellers';
 import { Rating } from '../../components/Rating';
 import ListingStatus from '../../components/ListingStatus';
-import { formatAmount, isSoldOut } from '../../utils/format';
+import { formatAmount, formatBHD, isSoldOut } from '../../utils/format';
+import { sellerEarningsSummary } from '../../utils/fees';
 
 // Account dashboard. Sellers also see their listings and received orders.
 export default function AccountOverview() {
@@ -65,6 +66,7 @@ export default function AccountOverview() {
                         {stat('Sold', listings?.filter(isSoldOut).length)}
                         {stat('In review', listings?.filter((l) => l.status === 'pending').length)}
                         {stat('Orders to ship', sold?.filter((o) => o.status === 'pending').length)}
+                        {stat('You earned', sold && formatBHD(sellerEarningsSummary(sold).earnings))}
                     </div>
 
                     <div className="card">

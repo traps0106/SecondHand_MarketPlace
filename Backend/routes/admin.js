@@ -5,6 +5,7 @@ import { requireUser } from "../middleware/currentUser.js";
 import { requireAdmin, requireRoot } from "../middleware/authorize.js";
 import { AUDIT_ACTIONS, listAuditActions, listAuditLogs, recordAudit } from "../repositories/auditLogs.js";
 import { getDashboardStats } from "../repositories/stats.js";
+import { getRevenueReport } from "../repositories/revenue.js";
 import adminInviteRoutes from "./adminInvites.js";
 import { countPendingListings, deleteAnyListing, findAllListings, updateAnyListing } from "../repositories/adminListings.js";
 import {
@@ -43,6 +44,13 @@ router.get("/stats", async (req, res) => {
     const days = Number(req.query.days ?? 30);
     if (![7, 30, 90].includes(days)) return res.status(400).json({ error: "days must be 7, 30 or 90" });
     res.json(await getDashboardStats({ days }));
+});
+
+// GET /api/admin/revenue?days=30 — what the marketplace earns from fees and commissions.
+router.get("/revenue", async (req, res) => {
+    const days = Number(req.query.days ?? 30);
+    if (![7, 30, 90].includes(days)) return res.status(400).json({ error: "days must be 7, 30 or 90" });
+    res.json(await getRevenueReport({ days }));
 });
 
 // ---- Users ----
