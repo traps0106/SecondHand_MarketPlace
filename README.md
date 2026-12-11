@@ -99,6 +99,8 @@ through the website.
 5. **Edit** a listing: changing details sends it back to review; changing only the stock does not.
 6. **Inventory**: update stock for several listings at once.
 7. As a normal user, open an admin URL such as `/admin/users` to see **Access denied**.
+8. As an admin, open **User management** (`/admin/users`): search and filter accounts, suspend or reactivate them,
+   and (root only) remove an administrator, after which the same email can be invited again.
 
 ### Page map
 | Area | Routes |
@@ -125,7 +127,7 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 | POST | `/api/auth/reset-password` | `{ token, password }` |
 | GET | `/api/session` | Current account (same as `/api/auth/me`) |
 | GET | `/api/admin/users`, `/api/admin/users/:id` | **Admin only.** View users |
-| PATCH / DELETE | `/api/admin/users/:id` | **Admin only.** Change `name`, `accountType`, `status`, `password`, demote (`role: "user"`); delete. Other admins: root only. Root: never |
+| PATCH / DELETE | `/api/admin/users/:id` | **Admin only.** Change `name`, `accountType`, `status`, `password`, demote (`role: "user"`); delete the account with its listings, cart and saved items. Optional `reason` goes to the audit log. Other admins: root only. Root: never |
 | GET / POST | `/api/admin/invites` | **Root only.** List invitations / invite `{ email }` |
 | POST / DELETE | `/api/admin/invites/:id/resend`, `/api/admin/invites/:id` | **Root only.** New link / revoke |
 | GET | `/api/admin/audit-logs?action=&page=&limit=` | **Admin only.** Audit trail (read-only) |
