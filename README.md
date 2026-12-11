@@ -98,7 +98,9 @@ through the website.
 4. **Create listing**: submit empty to see validation, then submit a valid part, optionally with a photo. New listings start
    **In review** and only appear in Browse once approved (`status: "active"`).
 5. **Edit** a listing: changing details sends it back to review; changing only the stock does not.
-6. **Inventory**: update stock for several listings at once.
+6. **Inventory**: update stock for several listings at once (1 or more). Once every unit has been bought the listing
+   shows **Sold** and is final: it can't be edited or restocked (the API answers `409 LISTING_SOLD`). If the buyer
+   cancels, the stock comes back and the listing is on sale again.
 7. As a normal user, open an admin URL such as `/admin/users` to see **Access denied**.
 8. As an admin: the **Dashboard** shows live counts and charts; **Listing moderation** approves or rejects listings
    (a rejection needs a reason, which the seller sees in My listings); **User management** suspends or deletes buyer
