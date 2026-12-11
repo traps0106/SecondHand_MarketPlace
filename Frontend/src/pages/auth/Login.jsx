@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { signIn } from '../../auth';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { signIn, takeReturnPath } from '../../auth';
 import { login, loginWithCode } from '../../api/session';
 
 export default function Login() {
     const navigate = useNavigate();
     const { state } = useLocation();
+    const [params] = useSearchParams();
+    const expired = params.get('expired') === '1';
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -18,7 +20,7 @@ export default function Login() {
 
     const finishSignIn = ({ user, token }) => {
         signIn(user, token);
-        navigate(user.role === 'admin' ? '/admin/users' : '/account/overview');
+        navigate(takeReturnPath(user), { replace: true });
     };
 
     const handleCode = async (e) => {
@@ -84,6 +86,9 @@ export default function Login() {
             </header>
 
             <main className="auth-box">
+                {expired && !mfaToken && (
+                    <div className="banner" role="status">Your session ended. Sign in again to continue where you left off.</div>
+                )}
                 {state?.registered && (
                     <div className="banner banner-success" role="status">✓ Account created. Log in with your new account.</div>
                 )}
