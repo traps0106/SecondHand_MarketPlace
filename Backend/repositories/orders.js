@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Decimal128 } from "mongodb";
 import { getClient, getDB } from "../config/db.js";
+import { getSellerCommissionRate, getServiceFeeRate } from "../config/payments.js";
 import { findReviewsForOrders } from "./reviews.js";
 import { ratingOf } from "./users.js";
 
@@ -161,7 +162,19 @@ export function toOrder(doc, people = new Map(), reviews = new Map(), viewerId =
             unitPrice: Number(item.unitPrice.toString()),
             lineTotal: toMilli(item.unitPrice) * item.quantity / 1000,
         })),
+        // totalAmount is the item total. The buyer pays it plus the marketplace's
+        // service fee; the seller receives it minus the marketplace's commission.
+        // (Orders from before fees have neither.)
         totalAmount: Number(doc.totalAmount.toString()),
+        serviceFee: doc.serviceFee ? Number(doc.serviceFee.toString()) : 0,
+        serviceFeeRate: doc.serviceFeeRate ?? 0,
+        buyerTotal: (toMilli(doc.totalAmount) + (doc.serviceFee ? toMilli(doc.serviceFee) : 0)) / 1000,
+        // Only the order's seller sees what they pay and earn.
+        ...(viewerId && doc.sellerId?.equals(viewerId) && {
+            sellerCommission: doc.sellerCommission ? Number(doc.sellerCommission.toString()) : 0,
+            sellerCommissionRate: doc.sellerCommissionRate ?? 0,
+            sellerEarnings: (toMilli(doc.totalAmount) - (doc.sellerCommission ? toMilli(doc.sellerCommission) : 0)) / 1000,
+        }),
         status: doc.status,
         payment: doc.payment ? toPayment(doc.payment) : null,
         // Orders created before tracking existed only have their creation time.
@@ -269,6 +282,8 @@ export async function placeOrder(buyerId, lines, { payment } = {}) {
 
             const now = new Date();
             const docs = [];
+            const feeRate = getServiceFeeRate();
+            const commissionRate = getSellerCommissionRate();
             for (const { sellerId, items, totalMilli } of bySeller.values()) {
                 const status = payment ? ORDER_STATUS.AWAITING_PAYMENT : NEW_ORDER_STATUS;
                 const doc = {
@@ -276,6 +291,10 @@ export async function placeOrder(buyerId, lines, { payment } = {}) {
                     sellerId,
                     items,
                     totalAmount: fromMilli(totalMilli),
+                    serviceFee: fromMilli(Math.round(totalMilli * feeRate)),
+                    serviceFeeRate: feeRate,
+                    sellerCommission: fromMilli(Math.round(totalMilli * commissionRate)),
+                    sellerCommissionRate: commissionRate,
                     status,
                     statusHistory: [{ status, at: now }],
                     createdAt: now,
