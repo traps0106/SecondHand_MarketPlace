@@ -8,6 +8,7 @@ import {
     deleteSellerListing,
     findSellerListing,
     findSellerListings,
+    isListingSold,
     updateSellerListing,
 } from "../repositories/sellerListings.js";
 import { uploadImage } from "../services/imgbb.js";
@@ -69,8 +70,10 @@ router.get("/:id", async (req, res) => {
 // PATCH /api/seller/listings/:id  (send only the fields that change; a new
 // `image` file in a multipart request replaces the photo)
 // A quantity-only update (Inventory page) keeps the listing live; any other
-// change sends it back to review.
+// change sends it back to review. A sold listing can't be changed at all.
 router.patch("/:id", requireListingOwnerOrAdmin, listingImage, async (req, res) => {
+    if (await isListingSold(req.listingId)) return soldResponse(res);
+
     const { value, errors } = validateListing(req.body, { partial: true });
     if (req.file) delete errors._; // a new image alone is a valid change
     if (Object.keys(errors).length) {
@@ -86,9 +89,17 @@ router.patch("/:id", requireListingOwnerOrAdmin, listingImage, async (req, res) 
     }
 
     const listing = await updateSellerListing(req.user._id, req.listingId, value);
-    if (!listing) return res.status(404).json({ error: "Listing not found" });
+    if (!listing) {
+        // Sold between the check above and the update.
+        if (await isListingSold(req.listingId)) return soldResponse(res);
+        return res.status(404).json({ error: "Listing not found" });
+    }
     res.json(listing);
 });
+
+function soldResponse(res) {
+    return res.status(409).json({ error: "This part has been sold and can no longer be edited", code: "LISTING_SOLD" });
+}
 
 // DELETE /api/seller/listings/:id
 router.delete("/:id", requireListingOwnerOrAdmin, async (req, res) => {

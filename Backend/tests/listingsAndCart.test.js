@@ -112,6 +112,7 @@ describe("listing form validation (walkthrough step 4)", () => {
             [{ price: "-5" }, "price", /3 decimal/],
             [{ price: "10.1234" }, "price", /3 decimal/],
             [{ price: "abc" }, "price", /3 decimal/],
+            [{ quantity: 0 }, "quantity", /between 1/],
             [{ quantity: -1 }, "quantity", /between/],
             [{ quantity: 10000 }, "quantity", /between/],
             [{ make: { $gt: "" } }, "make", /text/],
@@ -198,6 +199,67 @@ describe("editing a listing (walkthrough step 5)", () => {
         assert.equal(await statusOf(s.listing.id), "pending");
         await call("PATCH", `/api/seller/listings/${s.listing.id}`, { token: s.sellerToken, body: { quantity: 2 } });
         assert.equal(await statusOf(s.listing.id), "pending");
+    });
+
+    after(async () => {
+        await getDB().collection("listings").deleteMany({});
+    });
+});
+
+describe("a sold listing is final", () => {
+    const buy = (listingId, quantity) =>
+        call("POST", "/api/orders", { token: s.buyerToken, body: { items: [{ listingId, quantity }] } });
+    const edit = (id, body) => call("PATCH", `/api/seller/listings/${id}`, { token: s.sellerToken, body });
+
+    before(async () => {
+        s.soldPart = await createListing(s.sellerToken, { quantity: 2 });
+        await approve(s.soldPart.id);
+    });
+
+    test("sellers can't set the stock to 0 themselves, so 0 only ever means sold", async () => {
+        const res = await edit(s.soldPart.id, { quantity: 0 });
+        assert.equal(res.status, 400);
+        assert.match(res.body.details.quantity, /between 1/);
+        assert.equal((await call("GET", `/api/parts/${s.soldPart.id}`)).body.stock, 2);
+    });
+
+    test("a partly sold listing can still be edited", async () => {
+        assert.equal((await buy(s.soldPart.id, 1)).status, 201);
+        const res = await edit(s.soldPart.id, { quantity: 1 });
+        assert.equal(res.status, 200);
+        assert.equal(res.body.status, "active");
+    });
+
+    test("once the last unit is bought, every kind of change is refused and nothing changes", async () => {
+        const order = await buy(s.soldPart.id, 1);
+        assert.equal(order.status, 201);
+        s.soldOrderId = order.body.id;
+
+        for (const change of [{ quantity: 3 }, { price: "1.000" }, { name: "Renamed" }, { description: "x" }, {}]) {
+            const res = await edit(s.soldPart.id, change);
+            assert.equal(res.status, 409, JSON.stringify(change));
+            assert.equal(res.body.code, "LISTING_SOLD");
+        }
+        const mine = await call("GET", `/api/seller/listings/${s.soldPart.id}`, { token: s.sellerToken });
+        assert.equal(mine.status, 200); // still visible in My listings
+        assert.equal(mine.body.name, part.name);
+        assert.equal(mine.body.price, 20.5);
+        assert.equal(mine.body.quantity, 0);
+        assert.equal(mine.body.status, "active");
+        assert.equal((await call("GET", `/api/parts/${s.soldPart.id}`)).body.stock, 0);
+    });
+
+    test("another seller still gets 403, not a hint that the part is sold", async () => {
+        const res = await call("PATCH", `/api/seller/listings/${s.soldPart.id}`, { token: s.otherSellerToken, body: { quantity: 3 } });
+        assert.equal(res.status, 403);
+    });
+
+    test("if the buyer cancels, the stock comes back and the listing can be edited again", async () => {
+        const cancel = await call("PATCH", `/api/orders/${s.soldOrderId}/status`, { token: s.buyerToken, body: { status: "cancelled" } });
+        assert.equal(cancel.status, 200);
+        const res = await edit(s.soldPart.id, { quantity: 2 });
+        assert.equal(res.status, 200);
+        assert.equal(res.body.quantity, 2);
     });
 
     after(async () => {

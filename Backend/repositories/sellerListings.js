@@ -106,16 +106,28 @@ export async function createSellerListing(sellerId, input) {
 // Fields a seller can change without the listing going back to review.
 const NO_REVIEW_FIELDS = new Set(["quantity"]);
 
+// A sold listing: approved, and every unit has been bought. Secondhand parts
+// are not restocked, so a sold listing is final and can no longer be edited.
+// (Sellers can't set the stock to 0 themselves, so 0 only comes from sales.
+// Cancelling an order puts the stock back, which puts the part back on sale.)
+const SOLD_FILTER = { status: LISTING_STATUS.ACTIVE, quantity: { $lt: 1 } };
+
+export async function isListingSold(_id) {
+    return (await listings().countDocuments({ _id, ...SOLD_FILTER }, { limit: 1 })) > 0;
+}
+
 // Partial update of the seller's own listing. Editing what buyers see
 // (title, price, vehicle, ...) sends the listing back to moderation.
-// Returns the updated listing, or null when it is not the seller's.
+// Returns the updated listing, or null when it is not the seller's or is sold.
 export async function updateSellerListing(sellerId, _id, input) {
     const set = { ...toListingDocument(input), updatedAt: new Date() };
     const needsReview = Object.keys(input).some((field) => !NO_REVIEW_FIELDS.has(field));
     if (needsReview) set.status = LISTING_STATUS.PENDING;
 
+    // The sold check is part of the update itself, so a sale that lands at the
+    // same moment can't be followed by an edit.
     const doc = await listings().findOneAndUpdate(
-        { _id, sellerId },
+        { _id, sellerId, $nor: [SOLD_FILTER] },
         { $set: set },
         { returnDocument: "after" }
     );
