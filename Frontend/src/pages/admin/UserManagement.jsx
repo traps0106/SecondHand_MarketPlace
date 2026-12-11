@@ -1,32 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getCurrentUser, isRootAdmin } from '../../auth';
 import { deleteUser, listUsers, updateUser } from '../../api/admin';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const formatDate = (value) =>
     value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
-const roleLabel = (user) => (user.isRoot ? 'Root admin' : user.role === 'admin' ? 'Admin' : 'User');
 const statusLabel = (user) => (user.status === 'suspended' ? 'Suspended' : 'Active');
 const typeLabel = (user) => (user.accountType === 'seller' ? 'Seller' : 'Buyer');
 
-// Why the signed-in admin may not change this account, or null when they may.
-// Mirrors the API's rules (which are the ones that actually decide).
-function lockReason(target, me, amRoot) {
-    if (target.isRoot) return 'The root administrator account cannot be changed from the website.';
-    if (target.id === me?.id) return 'This is your own account. Use Security to change your password.';
-    if (target.role === 'admin' && !amRoot) return 'Only the root administrator can change other administrators.';
-    return null;
-}
-
 export default function UserManagement() {
-    const me = getCurrentUser();
-    const amRoot = isRootAdmin();
-
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
-    const [roleFilter, setRoleFilter] = useState('all');
+    const [typeFilter, setTypeFilter] = useState('all');
     const [statusFilter, setStatusFilter] = useState('all');
     const [selectedId, setSelectedId] = useState(null);
     const [reason, setReason] = useState('');
@@ -34,31 +21,35 @@ export default function UserManagement() {
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState(null); // { kind: 'success' | 'error', text }
 
-    const refresh = () =>
-        listUsers()
-            .then((res) => setUsers(res.items))
-            .catch((err) => setNotice({ kind: 'error', text: err.message }))
-            .finally(() => setLoading(false));
+    // Marketplace accounts only; staff are on the Administrators page.
+    const refresh = useCallback(
+        () =>
+            listUsers('user')
+                .then((res) => setUsers(res.items))
+                .catch((err) => setNotice({ kind: 'error', text: err.message }))
+                .finally(() => setLoading(false)),
+        []
+    );
 
     useEffect(() => {
-        listUsers()
+        listUsers('user')
             .then((res) => setUsers(res.items))
             .catch((err) => setNotice({ kind: 'error', text: err.message }))
             .finally(() => setLoading(false));
     }, []);
+    useAutoRefresh(refresh);
 
     const filtered = useMemo(() => {
         const term = search.trim().toLowerCase();
         return users.filter((u) => {
             if (term && !`${u.name} ${u.email}`.toLowerCase().includes(term)) return false;
-            if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+            if (typeFilter !== 'all' && u.accountType !== typeFilter) return false;
             if (statusFilter !== 'all' && u.status !== statusFilter) return false;
             return true;
         });
-    }, [users, search, roleFilter, statusFilter]);
+    }, [users, search, typeFilter, statusFilter]);
 
     const selected = users.find((u) => u.id === selectedId) ?? null;
-    const locked = selected ? lockReason(selected, me, amRoot) : null;
 
     const select = (user) => {
         setSelectedId(user.id);
@@ -93,14 +84,6 @@ export default function UserManagement() {
         );
     };
 
-    const removeAdminAccess = () => {
-        if (!window.confirm(`Remove administrator access from ${selected.email}? They become a normal user and their authenticator is removed.`)) return;
-        return run(
-            () => updateUser(selected.id, withReason({ role: 'user' })),
-            `${selected.email} is no longer an administrator.`
-        );
-    };
-
     const removeAccount = () => {
         const email = selected.email;
         return run(async () => {
@@ -111,12 +94,17 @@ export default function UserManagement() {
 
     return (
         <div>
-            <div className="page-heading">
-                <h2>User management</h2>
-                <p>
-                    Every account on Parts Market. Suspended accounts cannot sign in. New administrators join only by invitation
-                    {amRoot ? <> (<Link to="/admin/invites" className="text-link">Invite administrators</Link>)</> : ' from the root administrator'}.
-                </p>
+            <div className="page-toolbar">
+                <div className="page-heading">
+                    <h2>User management</h2>
+                    <p>
+                        Buyer and seller accounts. Suspended accounts can't sign in. Staff accounts are under{' '}
+                        <Link to="/admin/administrators" className="text-link">Administrators</Link>.
+                    </p>
+                </div>
+                <div className="toolbar-actions">
+                    <button type="button" className="btn-secondary" onClick={refresh}>Refresh</button>
+                </div>
             </div>
 
             {notice && (
@@ -132,11 +120,11 @@ export default function UserManagement() {
                         onChange={(e) => setSearch(e.target.value)} />
                 </div>
                 <div className="filter-status">
-                    <label htmlFor="user-role">Role</label>
-                    <select id="user-role" className="form-input" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
-                        <option value="all">All roles</option>
-                        <option value="user">User</option>
-                        <option value="admin">Admin</option>
+                    <label htmlFor="user-type">Account type</label>
+                    <select id="user-type" className="form-input" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+                        <option value="all">Buyers and sellers</option>
+                        <option value="buyer">Buyers</option>
+                        <option value="seller">Sellers</option>
                     </select>
                 </div>
                 <div className="filter-status">
@@ -159,7 +147,7 @@ export default function UserManagement() {
                             <thead>
                                 <tr>
                                     <th scope="col">User</th>
-                                    <th scope="col">Role</th>
+                                    <th scope="col">Type</th>
                                     <th scope="col">Status</th>
                                     <th scope="col">Joined</th>
                                 </tr>
@@ -176,15 +164,9 @@ export default function UserManagement() {
                                                     aria-pressed={user.id === selectedId} style={{ fontWeight: 700, padding: 0 }}>
                                                     {user.name}
                                                 </button>
-                                                {user.id === me?.id && <span className="field-hint"> (you)</span>}
-                                                <div className="user-detail">{user.email} · {typeLabel(user)}</div>
+                                                <div className="user-detail">{user.email}</div>
                                             </td>
-                                            <td>
-                                                {roleLabel(user)}
-                                                {user.role === 'admin' && user.authenticator === false && (
-                                                    <div className="field-error" style={{ marginTop: 0 }}>No authenticator</div>
-                                                )}
-                                            </td>
+                                            <td>{typeLabel(user)}</td>
                                             <td><span className="status-badge">{statusLabel(user)}</span></td>
                                             <td>{formatDate(user.createdAt)}</td>
                                         </tr>
@@ -206,22 +188,12 @@ export default function UserManagement() {
                             <h3 className="card-title">{selected.name}</h3>
                             <p className="card-subtitle" style={{ marginBottom: '0.75rem' }}>{selected.email}</p>
                             <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '0.35rem 1rem', margin: '0 0 1rem' }}>
-                                <dt>Role</dt><dd style={{ margin: 0 }}>{roleLabel(selected)}</dd>
                                 <dt>Account type</dt><dd style={{ margin: 0 }}>{typeLabel(selected)}</dd>
                                 <dt>Status</dt><dd style={{ margin: 0 }}>{statusLabel(selected)}</dd>
-                                {selected.role === 'admin' && (
-                                    <>
-                                        <dt>Authenticator</dt>
-                                        <dd style={{ margin: 0 }}>{selected.authenticator ? 'Set up' : 'Missing: this admin cannot sign in'}</dd>
-                                    </>
-                                )}
                                 <dt>Joined</dt><dd style={{ margin: 0 }}>{formatDate(selected.createdAt)}</dd>
                             </dl>
 
-                            {locked ? (
-                                <p className="user-management-note">{locked}</p>
-                            ) : (
-                                <>
+                            <>
                                     <div className="form-group">
                                         <label htmlFor="action-reason">Reason (optional)</label>
                                         <input id="action-reason" className="form-input" maxLength={200} value={reason}
@@ -234,11 +206,6 @@ export default function UserManagement() {
                                             disabled={busy} onClick={toggleSuspension}>
                                             {selected.status === 'suspended' ? 'Reactivate account' : 'Suspend account'}
                                         </button>
-                                        {selected.role === 'admin' && (
-                                            <button type="button" className="btn-secondary" disabled={busy} onClick={removeAdminAccess}>
-                                                Remove admin access
-                                            </button>
-                                        )}
                                     </div>
 
                                     <div className="form-group" style={{ marginTop: '1.5rem', borderTop: '1px solid var(--border, #e5e7eb)', paddingTop: '1rem' }}>
@@ -257,8 +224,7 @@ export default function UserManagement() {
                                     </div>
 
                                     <p className="user-management-note">Every action here is recorded in the audit log.</p>
-                                </>
-                            )}
+                            </>
                         </>
                     )}
                 </div>

@@ -33,7 +33,9 @@ import ListingForm from './pages/account/ListingForm';
 import UserManagement from './pages/admin/UserManagement';
 import ListingModeration from './pages/admin/ListingModeration';
 import AuditLogs from './pages/admin/AuditLogs';
-import AdminInvites from './pages/admin/AdminInvites';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import Administrators from './pages/admin/Administrators';
+import AdminAccount from './pages/admin/AdminAccount';
 
 export default function App() {
   return (
@@ -76,13 +78,17 @@ export default function App() {
 
         {/* Admin Portal */}
         <Route path="/admin" element={<DashboardLayout isAdmin={true} />}>
-          <Route index element={<Navigate to="users" replace />} />
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="users" element={<UserManagement />} />
           <Route path="moderation" element={<ListingModeration />} />
+          <Route path="administrators" element={<Administrators />} />
           <Route path="audit-logs" element={<AuditLogs />} />
-          <Route path="invites" element={<AdminInvites />} />
-          <Route path="security" element={<Security />} />
-          <Route path="*" element={<Navigate to="users" replace />} />
+          <Route path="account" element={<AdminAccount />} />
+          {/* Earlier addresses */}
+          <Route path="invites" element={<Navigate to="/admin/administrators" replace />} />
+          <Route path="security" element={<Navigate to="/admin/account" replace />} />
+          <Route path="*" element={<Navigate to="dashboard" replace />} />
         </Route>
 
       </Routes>
