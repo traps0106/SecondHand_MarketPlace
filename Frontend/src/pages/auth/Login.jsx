@@ -128,9 +128,9 @@ export default function Login() {
                                 {submitting ? 'Verifying…' : 'Verify and sign in'}
                             </button>
                         </form>
-                        <p style={{ marginTop: '1rem' }}>
-                            <button type="button" className="text-button" onClick={backToPassword}>← Use a different account</button>
-                        </p>
+                        <button type="button" className="btn-secondary" style={{ width: '100%', marginTop: '0.75rem' }} onClick={backToPassword}>
+                            Use a different account
+                        </button>
                         <p className="field-hint">
                             Lost access to your authenticator app? Contact the root administrator.
                         </p>

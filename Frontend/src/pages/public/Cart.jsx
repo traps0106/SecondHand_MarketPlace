@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { formatBHD, yearRange } from '../../utils/format';
 import { clearCart, getCart, removeFromCart, setCartQty } from '../../api/cart';
 import { placeOrder } from '../../api/orders';
+import BackButton from '../../components/BackButton';
 
 export default function Cart() {
     const [cart, setCart] = useState(null);
@@ -46,6 +47,7 @@ export default function Cart() {
 
     return (
         <div>
+            <BackButton to="/browse" label="Continue shopping" />
             <h2 className="page-heading">Shopping cart</h2>
             {error && <div className="banner" role="alert">{error}</div>}
 

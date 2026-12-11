@@ -27,7 +27,7 @@ export default function PublicLayout({ requireAuth = false }) {
             {admin && (
                 <div className="admin-strip" role="note">
                     You're viewing the marketplace as an administrator. Buying, selling and saving items are turned off for staff accounts.{' '}
-                    <Link to="/admin/dashboard" className="text-link">Back to the admin portal</Link>
+                    <Link to="/admin/dashboard" className="btn-secondary btn-link btn-small">Back to the admin portal</Link>
                 </div>
             )}
             <main id="main-content" tabIndex={-1} className="public-main">

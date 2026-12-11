@@ -93,9 +93,7 @@ export default function ForgotPassword() {
                                     {busy ? 'Sending…' : 'Send reset link'}
                                 </button>
                             </form>
-                            <p style={{ marginTop: '1rem' }}>
-                                <Link to="/login" className="text-link">← Back to login</Link>
-                            </p>
+                            <Link to="/login" className="btn-secondary btn-link btn-block" style={{ marginTop: '0.75rem' }}>Back to sign in</Link>
                         </>
                     )}
 
@@ -114,9 +112,7 @@ export default function ForgotPassword() {
                                     Development mode: <a className="text-link" href={devLink}>open the reset link</a>
                                 </p>
                             )}
-                            <p style={{ marginTop: '1rem' }}>
-                                <Link to="/login" className="text-link">← Back to login</Link>
-                            </p>
+                            <Link to="/login" className="btn-secondary btn-link btn-block" style={{ marginTop: '0.75rem' }}>Back to sign in</Link>
                         </div>
                     )}
 
