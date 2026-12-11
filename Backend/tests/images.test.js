@@ -8,6 +8,8 @@ dotenv.config({ quiet: true });
 const TEST_DB = `${process.env.DB_NAME || "marketplace"}_test`;
 process.env.DB_NAME = TEST_DB;
 process.env.JWT_SECRET = "test-secret-test-secret-test-secret-123456";
+process.env.MFA_ENCRYPTION_KEY = "0".repeat(64); // test-only key
+process.env.RATE_LIMIT_DISABLED = "true";
 process.env.BCRYPT_ROUNDS = "4";
 process.env.IMGBB_API_KEY = "test-key";
 
@@ -72,8 +74,9 @@ describe("listing photos", () => {
         server = app.listen(0);
         base = `http://127.0.0.1:${server.address().port}`;
         token = await signUp("photo-seller@example.com");
-        adminToken = await signUp("photo-admin@example.com");
-        await getDB().collection("users").updateOne({ email: "photo-admin@example.com" }, { $set: { role: "admin" } });
+        const { adminLogin, insertAdmin } = await import("./helpers/admin.js");
+        const admin = await insertAdmin({ email: "photo-admin@example.com", password: "photo-admin-password" });
+        adminToken = await adminLogin(call, admin.email, "photo-admin-password", admin.secret);
     });
 
     beforeEach(() => { hostFails = false; });
