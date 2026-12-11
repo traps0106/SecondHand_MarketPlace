@@ -1,4 +1,5 @@
 import { resetCartCount } from './store/cartCount';
+import { resetSaved } from './store/savedItems';
 
 // Client-side session: the account and JWT returned by POST /api/auth/login.
 // Kept in sessionStorage (cleared when the tab closes). The role here is only
@@ -45,6 +46,7 @@ export function signIn(user, token) {
 
 export function signOut() {
     resetCartCount();
+    resetSaved();
     try {
         sessionStorage.removeItem(KEY);
         sessionStorage.removeItem(TOKEN_KEY);
