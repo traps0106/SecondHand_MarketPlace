@@ -17,6 +17,7 @@ import {
     deleteAccount,
     findUserByEmail,
     findUserForLogin,
+    findUserById,
     findUserHashById,
     findUserWithMfa,
     recordMfaFailure,
@@ -31,6 +32,7 @@ import {
     hashPassword,
     signMfaChallenge,
     signToken,
+    validateAdminPassword,
     validatePassword,
     verifyMfaChallenge,
     verifyPassword,
@@ -223,7 +225,8 @@ router.patch("/me/password", requireUser, async (req, res) => {
     if (typeof currentPassword !== "string" || !currentPassword) {
         return res.status(400).json({ error: "Some fields are invalid", details: { currentPassword: "Enter your current password" } });
     }
-    const passwordError = validatePassword(newPassword);
+    // Administrators keep the longer administrator minimum.
+    const passwordError = (req.user.role === ROLES.ADMIN ? validateAdminPassword : validatePassword)(newPassword);
     if (passwordError) return res.status(400).json({ error: "Some fields are invalid", details: { newPassword: passwordError } });
 
     const stored = await findUserHashById(req.user._id);
@@ -284,6 +287,14 @@ router.post("/reset-password", passwordResetLimiter, async (req, res) => {
 
     const userId = await consumeResetToken(token);
     if (!userId) return res.status(400).json({ error: "This reset link is invalid or has expired" });
+
+    // The token is used up either way; an administrator asks for a new link
+    // and picks a longer password.
+    const account = await findUserById(userId);
+    if (account && toPublicUser(account).role === ROLES.ADMIN) {
+        const adminError = validateAdminPassword(password);
+        if (adminError) return res.status(400).json({ error: `${adminError}. Request a new reset link and try again.`, details: { password: adminError } });
+    }
 
     await setPasswordHash(userId, await hashPassword(password));
     res.json({ message: "Password reset. You can now sign in." });

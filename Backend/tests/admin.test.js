@@ -391,6 +391,17 @@ describe("protecting administrator accounts", () => {
     });
 });
 
+describe("administrator passwords", () => {
+    test("changing an admin password keeps the 12-character minimum", async () => {
+        const short = await call("PATCH", "/api/auth/me/password", {
+            token: state.rootToken,
+            body: { currentPassword: ROOT.password, newPassword: "only-9-ch" },
+        });
+        assert.equal(short.status, 400);
+        assert.match(short.body.details.newPassword, /12/);
+    });
+});
+
 describe("user management", () => {
     test("the user list shows roles, the root flag and whether admins have an authenticator", async () => {
         const res = await call("GET", "/api/admin/users", { token: state.rootToken });

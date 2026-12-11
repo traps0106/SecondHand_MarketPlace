@@ -68,12 +68,29 @@ export function toAdminView(doc) {
     return user.role === ROLES.ADMIN ? { ...user, authenticator: Boolean(doc.mfa?.enrolledAt) } : user;
 }
 
-export const listUsersForAdmin = () =>
-    users()
-        .find({}, { projection: { ...PUBLIC_FIELDS, "mfa.enrolledAt": 1 } })
-        .sort({ createdAt: -1 })
-        .toArray()
-        .then((docs) => docs.map(toAdminView));
+// role "user" lists marketplace accounts (buyers and sellers, including older
+// records that stored the account type in `role`); role "admin" lists staff,
+// each with who invited them.
+export async function listUsersForAdmin({ role } = {}) {
+    const filter = role === ROLES.ADMIN ? { role: ROLES.ADMIN } : role === ROLES.USER ? { role: { $ne: ROLES.ADMIN } } : {};
+    const docs = await users()
+        .find(filter, { projection: { ...PUBLIC_FIELDS, "mfa.enrolledAt": 1 } })
+        .sort({ isRoot: -1, createdAt: -1 })
+        .toArray();
+    const admins = docs.filter((d) => roleOf(d) === ROLES.ADMIN && !d.isRoot).map((d) => d._id);
+    const invites = admins.length
+        ? await getDB()
+              .collection("adminInvites")
+              .find({ acceptedUserId: { $in: admins } }, { projection: { acceptedUserId: 1, invitedByEmail: 1, acceptedAt: 1 } })
+              .toArray()
+        : [];
+    const invitedBy = new Map(invites.map((i) => [i.acceptedUserId.toString(), i]));
+    return docs.map((doc) => {
+        const view = toAdminView(doc);
+        const invite = invitedBy.get(view.id);
+        return invite ? { ...view, invitedBy: invite.invitedByEmail, joinedAdminsAt: invite.acceptedAt } : view;
+    });
+}
 
 export const countActiveAdmins = () =>
     users().countDocuments({ role: ROLES.ADMIN, status: { $ne: USER_STATUS.SUSPENDED } });

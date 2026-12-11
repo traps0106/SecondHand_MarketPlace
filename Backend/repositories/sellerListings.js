@@ -28,6 +28,8 @@ export function toSellerListing(doc) {
         description: doc.description ?? "",
         partNumber: doc.partNumber ?? "",
         imageUrl: doc.imageUrl ?? "",
+        // Why a moderator rejected the listing; shown to the seller until it is resubmitted.
+        moderationNote: doc.status === "rejected" ? doc.moderationNote ?? "" : "",
         createdAt: doc.createdAt,
         updatedAt: doc.updatedAt ?? doc.createdAt,
     };
