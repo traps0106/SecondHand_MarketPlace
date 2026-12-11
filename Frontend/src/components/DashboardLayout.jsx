@@ -41,7 +41,7 @@ function UserNav() {
             <NavLink to="/account/listings" className={navClass}>My listings</NavLink>
             <NavLink to="/account/inventory" className={navClass}>Inventory</NavLink>
             <NavLink to="/account/sold-items" className={navClass}>Sold items</NavLink>
-            <NavLink to="/account/saved" className={navClass}>Saved items</NavLink>
+            <NavLink to="/saved" className={navClass}>Saved items</NavLink>
             <NavLink to="/account/order-history" className={navClass}>Order history</NavLink>
             <NavLink to="/account/personal-details" className={navClass}>Personal details</NavLink>
             <NavLink to="/account/security" className={navClass}>Security</NavLink>

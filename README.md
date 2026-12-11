@@ -108,9 +108,9 @@ through the website.
 ### Page map
 | Area | Routes |
 |---|---|
-| Public | `/browse` (filters are kept in the URL), `/parts/:id`, `/cart` and `/order-confirmation` (need sign-in), `/access-denied` |
+| Public | `/browse` (filters are kept in the URL), `/parts/:id`, `/cart`, `/saved` (saved items) and `/order-confirmation` (need sign-in), `/access-denied` |
 | Auth | `/login`, `/register`, `/forgot-password`, `/accept-invite` (from an invitation email) |
-| Account | `/account/saved` (saved items; `/wishlist` redirects here), `/account/overview`, `/listings`, `/listings/new`, `/listings/:id/edit`, `/inventory`, `/sold-items`, `/order-history`, `/personal-details`, `/security` |
+| Account | `/account/overview`, `/listings`, `/listings/new`, `/listings/:id/edit`, `/inventory`, `/sold-items`, `/order-history`, `/personal-details`, `/security` |
 | Admin | `/admin/dashboard`, `/admin/users` (buyers and sellers), `/admin/moderation`, `/admin/administrators`, `/admin/audit-logs`, `/admin/account` |
 
 ## API

@@ -56,10 +56,11 @@ export default function App() {
         <Route element={<PublicLayout requireAuth />}>
           <Route path="/cart" element={<Cart />} />
           <Route path="/order-confirmation" element={<OrderConfirmation />} />
+          <Route path="/saved" element={<Wishlist />} />
         </Route>
 
-        {/* Saved items now live in the account area */}
-        <Route path="/wishlist" element={<Navigate to="/account/saved" replace />} />
+        {/* Earlier addresses of Saved items */}
+        <Route path="/wishlist" element={<Navigate to="/saved" replace />} />
 
         {/* Auth Routes (signed-in users are sent to their home page) */}
         <Route element={<GuestOnly />}>
@@ -79,7 +80,7 @@ export default function App() {
           <Route path="inventory" element={<Inventory />} />
           <Route path="sold-items" element={<SoldItems />} />
           <Route path="order-history" element={<OrderHistory />} />
-          <Route path="saved" element={<Wishlist />} />
+          <Route path="saved" element={<Navigate to="/saved" replace />} />
           <Route path="personal-details" element={<PersonalDetails />} />
           <Route path="security" element={<Security />} />
           <Route path="*" element={<Navigate to="overview" replace />} />

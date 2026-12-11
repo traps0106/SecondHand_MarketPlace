@@ -30,8 +30,8 @@ export default function SiteHeader({ portal }) {
     };
 
     const iconClass = (active) => `icon-link${active ? ' active' : ''}`;
-    const onSaved = path.startsWith('/account/saved');
-    const onAccount = path.startsWith('/account') && !onSaved;
+    const onSaved = path === '/saved';
+    const onAccount = path.startsWith('/account');
 
     return (
         <header className="app-header site-header">
@@ -57,7 +57,7 @@ export default function SiteHeader({ portal }) {
                 ) : (
                     <>
                         {signedIn && (
-                            <NavLink to="/account/saved" className={() => iconClass(onSaved)} title="Saved items" aria-label="Saved items">
+                            <NavLink to="/saved" className={() => iconClass(onSaved)} title="Saved items" aria-label="Saved items">
                                 <BookmarkIcon filled={onSaved} />
                             </NavLink>
                         )}

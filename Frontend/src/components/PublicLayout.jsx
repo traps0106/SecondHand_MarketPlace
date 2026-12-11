@@ -3,7 +3,7 @@ import { isAdmin, isSignedIn, rememberReturnPath } from '../auth';
 import SiteHeader from './SiteHeader';
 
 // Pages for buying: administrators are staff accounts and never buy or sell.
-const SHOPPING_ONLY = ['/cart', '/order-confirmation'];
+const SHOPPING_ONLY = ['/cart', '/saved', '/order-confirmation'];
 
 // Header + main landmark for public / buyer-facing pages (browse, details, cart).
 // `requireAuth` pages send guests to sign in and bring them back afterwards.

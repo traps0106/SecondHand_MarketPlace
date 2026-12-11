@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { addToCart } from '../../api/cart';
+import BackButton from '../../components/BackButton';
 import { getWishlist, unsaveItem } from '../../api/wishlist';
 import { formatBHD, yearRange } from '../../utils/format';
 
@@ -33,6 +34,7 @@ export default function Wishlist() {
 
     return (
         <div>
+            <BackButton to="browse" label="Back to browse" />
             <h2 className="page-heading">Saved items</h2>
             {message && (
                 <div className={`banner ${message.ok ? 'banner-success' : ''}`} role={message.ok ? 'status' : 'alert'}>
