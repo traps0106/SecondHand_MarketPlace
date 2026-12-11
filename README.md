@@ -4,7 +4,8 @@ A marketplace for secondhand car parts: a React + Vite frontend and a Node.js (E
 
 Browse, part details, cart and the seller pages (My listings, Create/Edit listing, Inventory) read and write
 the database, and sign-in uses JWT authentication. Checkout, order history and tracking, sold items, saved items, password
-reset and the account pages also use the API. Only the admin audit log still shows mock data.
+reset, the account pages and the admin audit log also use the API. Administrators sign in with a password and an
+authenticator-app code, and new administrators join only by invitation from the root administrator.
 
 ## Running the project
 
@@ -30,12 +31,31 @@ npm run dev            # http://localhost:5000
 | `JWT_SECRET` | **Required.** 32+ random characters used to sign tokens (the server refuses to start without it) |
 | `JWT_EXPIRES_IN` | Token lifetime (default `1h`) |
 | `IMGBB_API_KEY` | ImgBB API key for listing photo uploads (free from <https://api.imgbb.com/>). Without it, requests that include a photo get `503`; everything else works |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Only read by `npm run create-admin` |
+| `MFA_ENCRYPTION_KEY` | **Required.** 32 random bytes (64 hex characters) that encrypt administrators' authenticator secrets. Keep it stable: changing it locks every admin out until their authenticator is reset |
+| `ADMIN_JWT_EXPIRES_IN` | Administrator session lifetime (default `15m`) |
+| `TRUST_PROXY` | Number of proxies in front of the API when hosted (usually `1`), so rate limits and audit logs see real client IPs |
+| `SMTP_*`, `MAIL_FROM` | Email for password resets and admin invitations (see below) |
 
-Create the first administrator (registration never creates admins; an existing email is promoted and its password reset):
+Generate the two secrets with:
 ```bash
-ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='at-least-12-chars' npm run create-admin
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"   # JWT_SECRET
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # MFA_ENCRYPTION_KEY
 ```
+
+#### The root administrator
+The first administrator (the *root* administrator) is created once, from a terminal that can reach the database:
+```bash
+npm run create-root-admin
+```
+It asks for the email, name and password (the password is not shown, and nothing is written to `.env` or shell
+history), then shows a QR code to scan with an authenticator app (Google Authenticator, Microsoft Authenticator,
+1Password...). The account is only created after you type a correct 6-digit code. There can only ever be one root
+administrator: the script refuses to run again, and a unique index in MongoDB enforces the same rule.
+If the root administrator loses their phone, replace the authenticator with
+`npm run create-root-admin -- --reset-mfa` (asks for the root password first).
+
+Run the API tests (`npm test`, in `Backend/`): they use a throw-away `<DB_NAME>_test` database and drop it afterwards.
+The database must be a replica set (Atlas is), because accepting an invitation uses a transaction.
 Run the API tests (`npm test`, in `Backend/`): they use a throw-away `<DB_NAME>_test` database and drop it afterwards.
 
 ### 2. Frontend
@@ -51,9 +71,24 @@ Set `VITE_API_URL` in `Frontend/.env` if the API is not on `http://localhost:500
 
 ### Signing in
 Register at `/register`, then sign in with email and password. The API returns a JWT that the frontend sends as
-`Authorization: Bearer <token>`. Accounts with role `admin` open the administrator portal. Seed accounts that
-still hold placeholder password hashes cannot sign in until an admin sets a password
-(`PATCH /api/admin/users/:id` with `{ "password": "..." }`) or `create-admin` is run for that email.
+`Authorization: Bearer <token>`. Seed accounts that still hold placeholder password hashes cannot sign in until an
+admin sets a password (`PATCH /api/admin/users/:id` with `{ "password": "..." }`).
+
+Administrators use the same `/login` page. After the password, they are asked for the 6-digit code from their
+authenticator app, and only then do they get a session (15 minutes) and the administrator portal.
+
+### Adding administrators
+1. The root administrator opens **Admin portal → Invite administrators** (`/admin/invites`) and enters an email
+   address that has no Parts Market account yet.
+2. The invitee receives a link (`/accept-invite#token=...`) that works once and expires in 48 hours. Without SMTP
+   set up, the link is printed in the API terminal; for local demos `INVITE_LINK_IN_RESPONSE=true` also shows it on
+   the page.
+3. On that page they choose a name and password (12+ characters), scan a QR code with an authenticator app and enter
+   a code. The account is created only after a correct code; five wrong codes lock the invitation.
+
+The root administrator can resend (new link, old one stops working) or revoke open invitations. Only the root
+administrator can invite, change or remove other administrators, and nobody can change the root administrator
+through the website.
 
 ### Suggested walkthrough
 1. **Browse parts** (`/browse`): search, filter and sort live listings from the database.
@@ -69,9 +104,9 @@ still hold placeholder password hashes cannot sign in until an admin sets a pass
 | Area | Routes |
 |---|---|
 | Public | `/browse`, `/parts/:id`, `/cart`, `/order-confirmation` (needs sign-in), `/access-denied` |
-| Auth | `/login`, `/register`, `/forgot-password` |
+| Auth | `/login`, `/register`, `/forgot-password`, `/accept-invite` (from an invitation email) |
 | Account | `/account/overview`, `/listings`, `/listings/new`, `/listings/:id/edit`, `/inventory`, `/sold-items`, `/order-history`, `/personal-details`, `/security` |
-| Admin | `/admin/users`, `/admin/moderation`, `/admin/audit-logs`, `/admin/security` |
+| Admin | `/admin/users`, `/admin/moderation`, `/admin/audit-logs`, `/admin/invites` (root only), `/admin/security` |
 
 ## API
 
@@ -81,7 +116,8 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 |---|---|---|
 | GET | `/api/meta` | Reference data: categories, conditions, statuses, currency, field limits |
 | POST | `/api/auth/register` | Create a normal user (`name`, `email`, `password`, optional `accountType` buyer/seller) |
-| POST | `/api/auth/login` | `{ email, password }` -> `{ token, user }` |
+| POST | `/api/auth/login` | `{ email, password }` -> `{ token, user }`; for administrators `{ mfaRequired, mfaToken }` |
+| POST | `/api/auth/login/mfa` | `{ mfaToken, code }` -> `{ token, user }` (administrators' second step) |
 | GET / PATCH | `/api/auth/me` | Current account / change own `name` (nothing else) |
 | PATCH | `/api/auth/me/password` | `{ currentPassword, newPassword }` |
 | DELETE | `/api/auth/me` | `{ password }` — delete own account, listings, cart and saved items |
@@ -89,7 +125,11 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 | POST | `/api/auth/reset-password` | `{ token, password }` |
 | GET | `/api/session` | Current account (same as `/api/auth/me`) |
 | GET | `/api/admin/users`, `/api/admin/users/:id` | **Admin only.** View users |
-| PATCH / DELETE | `/api/admin/users/:id` | **Admin only.** Change `name`, `role`, `accountType`, `status`, `password`; delete |
+| PATCH / DELETE | `/api/admin/users/:id` | **Admin only.** Change `name`, `accountType`, `status`, `password`, demote (`role: "user"`); delete. Other admins: root only. Root: never |
+| GET / POST | `/api/admin/invites` | **Root only.** List invitations / invite `{ email }` |
+| POST / DELETE | `/api/admin/invites/:id/resend`, `/api/admin/invites/:id` | **Root only.** New link / revoke |
+| GET | `/api/admin/audit-logs?action=&page=&limit=` | **Admin only.** Audit trail (read-only) |
+| POST | `/api/invites/lookup`, `/enroll`, `/accept` | Public, behind an invitation link: invited email / authenticator QR code / create the account `{ token, name, password, code }` |
 | GET | `/api/admin/listings?status=` | **Admin only.** All listings |
 | PATCH / DELETE | `/api/admin/listings/:id` | **Admin only.** Edit, moderate (`status`) or delete any listing |
 | GET | `/api/parts` | Active listings for Browse |
@@ -106,7 +146,8 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 | DELETE | `/api/seller/listings/:id` | Delete a listing and remove it from carts |
 
 Seller endpoints require a valid JWT (`401` otherwise). `PATCH`/`DELETE` on a listing owned by someone else
-return `403`; reading another seller's listing returns `404`. Non-admins get `403` on `/api/admin/*`.
+return `403`; reading another seller's listing returns `404`. Non-admins get `403` on `/api/admin/*`, and an admin
+token that did not pass the code step gets `401`.
 
 ### Listing photos
 `POST` and `PATCH` on `/api/seller/listings` accept JSON, or `multipart/form-data` with the same fields plus one
@@ -124,14 +165,25 @@ old image from ImgBB.
 - **Role** (`admin` | `user`) controls permissions; **account type** (`buyer` | `seller`) is separate. Older user
   records that stored the account type in `role` are read correctly without a migration.
 - The token holds only the user id; role and status are loaded from MongoDB on every request, so promotions,
-  demotions and suspensions take effect immediately. Roles are changed only through `PATCH /api/admin/users/:id`.
+  demotions and suspensions take effect immediately. Nobody can be promoted to admin: administrators are created only
+  by the root-admin script or by accepting an invitation, and demoting an admin also removes their authenticator.
 - Passwords are hashed with bcrypt (after a SHA-256 pre-hash, so long passphrases and Unicode are fully used) and never
   returned. Policy: 8 to 128 characters and nothing else. Spaces, symbols and Unicode are allowed, and there are no
   composition rules.
 - Password reset emails are sent over SMTP when `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (and optionally
   `MAIL_FROM`) are set in `Backend/.env`; for Gmail use an App password. Without them nothing is emailed and the link is
   printed in the API terminal. For local demos `RESET_LINK_IN_RESPONSE=true` also shows the link on the page
-  (never enable it in production).
+  (ignored when `NODE_ENV=production`).
+
+### Administrator security
+- **Two factors:** password + TOTP code (RFC 6238, works with any authenticator app). Each code works once, five wrong
+  codes pause sign-in for 15 minutes, and admin sessions last 15 minutes.
+- **Secrets at rest:** authenticator secrets are encrypted with AES-256-GCM (`MFA_ENCRYPTION_KEY`); invitation tokens
+  are stored only as SHA-256 hashes and travel in the URL fragment, so they never reach server logs.
+- **Abuse limits:** per-IP rate limits on sign-in, codes, password reset, registration and invitations
+  (`express-rate-limit`), plus standard security headers (`helmet`).
+- **Audit log:** admin sign-ins and failed codes, invitations, role and status changes, user deletions, moderation and
+  denied admin access are recorded in `audit_logs` (alongside the original seed entries) and shown at `/admin/audit-logs`.
 
 ### Input validation
 - Request bodies are read through a field whitelist (`validators/listing.js`); fields like `status` or
@@ -145,14 +197,14 @@ old image from ImgBB.
 ```
 Backend/
   config/         db connection, reference data (categories, statuses, limits)
-  middleware/     currentUser (JWT -> req.user), authorize (roles, listing ownership)
-  repositories/   MongoDB data access (users, seller listings)
+  middleware/     currentUser (JWT -> req.user), authorize (roles, root, listing ownership), rate limits
+  repositories/   MongoDB data access (users, listings, orders, admin invites, audit logs...)
   services/       external services (ImgBB image upload)
-  routes/         Express routers: meta, auth, admin, session, parts, cart, seller listings
-  scripts/        create-admin
+  routes/         Express routers: meta, auth, admin, admin invites, invites, session, parts, cart, seller listings
+  scripts/        create-root-admin
   tests/          API integration tests
   validators/     request validation
-  utils/          shared listing helpers for the public catalogue
+  utils/          auth (passwords, tokens), totp, secretBox (encryption), mailer, listing helpers
   server.js       app setup, error handling, startup indexes
 Frontend/
   src/
