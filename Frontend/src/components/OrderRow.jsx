@@ -1,5 +1,6 @@
 import React from 'react';
 import { StatusBadge } from './OrderTracking';
+import { Rating } from './Rating';
 import { formatDate, orderNumber } from '../utils/format';
 
 // Compact "recent orders" table. `who` is the other party to show: "buyer" or "seller".
@@ -17,7 +18,7 @@ export default function OrderRow({ orders, who, empty }) {
                         <td><code>{orderNumber(o.id)}</code></td>
                         <td>{formatDate(o.createdAt)}</td>
                         <td>{o.items.map((i) => `${i.title} × ${i.quantity}`).join(', ')}</td>
-                        <td>{o[who] ?? '—'}</td>
+                        <td>{o[who] ?? '—'} <Rating rating={o[`${who}Rating`]} /></td>
                         <td><StatusBadge status={o.status} /></td>
                     </tr>
                 ))}

@@ -9,7 +9,11 @@ import { getDB } from "../config/db.js";
 const listings = () => getDB().collection("listings");
 
 export function ensureSellerListingIndexes() {
-    return listings().createIndex({ sellerId: 1, createdAt: -1 });
+    return Promise.all([
+        listings().createIndex({ sellerId: 1, createdAt: -1 }),
+        // The public catalogue: active listings, newest first.
+        listings().createIndex({ status: 1, createdAt: -1 }),
+    ]);
 }
 
 // Stored document -> API shape (the same field names the UI uses for parts).

@@ -1,45 +1,51 @@
-import React from 'react';
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
-import DashboardLayout from './components/DashboardLayout';
 import PublicLayout from './components/PublicLayout';
+import PageLoading from './components/PageLoading';
 
-// Auth Pages
-import Login from './pages/auth/Login';
-import Register from './pages/auth/Register';
-import ForgotPassword from './pages/auth/ForgotPassword';
-import AcceptInvite from './pages/auth/AcceptInvite';
-
-// Public / Buyer Pages
+// The catalogue (the landing page) is in the main bundle; every other page is
+// loaded on demand, so a first visit downloads only what it needs.
 import Browse from './pages/public/Browse';
-import Cart from './pages/public/Cart';
-import PartDetails from './pages/public/PartDetails';
-import OrderConfirmation from './pages/public/OrderConfirmation';
-import Wishlist from './pages/public/Wishlist';
-import AccessDenied from './pages/public/AccessDenied';
 import NotFound from './pages/public/NotFound';
 
+const DashboardLayout = lazy(() => import('./components/DashboardLayout'));
+const PartDetails = lazy(() => import('./pages/public/PartDetails'));
+
+// Auth Pages
+const Login = lazy(() => import('./pages/auth/Login'));
+const Register = lazy(() => import('./pages/auth/Register'));
+const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
+const AcceptInvite = lazy(() => import('./pages/auth/AcceptInvite'));
+
+// Public / Buyer Pages
+const Cart = lazy(() => import('./pages/public/Cart'));
+const OrderConfirmation = lazy(() => import('./pages/public/OrderConfirmation'));
+const Wishlist = lazy(() => import('./pages/public/Wishlist'));
+const AccessDenied = lazy(() => import('./pages/public/AccessDenied'));
+
 // User / Seller Account Pages
-import AccountOverview from './pages/account/AccountOverview';
-import MyListings from './pages/account/MyListings';
-import Inventory from './pages/account/Inventory';
-import SoldItems from './pages/account/SoldItems';
-import OrderHistory from './pages/account/OrderHistory';
-import PersonalDetails from './pages/account/PersonalDetails';
-import Security from './pages/account/Security';
-import ListingForm from './pages/account/ListingForm';
+const AccountOverview = lazy(() => import('./pages/account/AccountOverview'));
+const MyListings = lazy(() => import('./pages/account/MyListings'));
+const Inventory = lazy(() => import('./pages/account/Inventory'));
+const SoldItems = lazy(() => import('./pages/account/SoldItems'));
+const OrderHistory = lazy(() => import('./pages/account/OrderHistory'));
+const PersonalDetails = lazy(() => import('./pages/account/PersonalDetails'));
+const Security = lazy(() => import('./pages/account/Security'));
+const ListingForm = lazy(() => import('./pages/account/ListingForm'));
 
 // Admin Pages
-import UserManagement from './pages/admin/UserManagement';
-import ListingModeration from './pages/admin/ListingModeration';
-import AuditLogs from './pages/admin/AuditLogs';
-import AdminDashboard from './pages/admin/AdminDashboard';
-import Administrators from './pages/admin/Administrators';
-import AdminAccount from './pages/admin/AdminAccount';
+const UserManagement = lazy(() => import('./pages/admin/UserManagement'));
+const ListingModeration = lazy(() => import('./pages/admin/ListingModeration'));
+const AuditLogs = lazy(() => import('./pages/admin/AuditLogs'));
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const Administrators = lazy(() => import('./pages/admin/Administrators'));
+const AdminAccount = lazy(() => import('./pages/admin/AdminAccount'));
 
 export default function App() {
   return (
     <BrowserRouter>
+      <Suspense fallback={<PageLoading />}>
       <Routes>
         {/* Public / Buyer Routes */}
         <Route path="/" element={<Navigate to="/browse" replace />} />
@@ -49,7 +55,8 @@ export default function App() {
           <Route path="/access-denied" element={<AccessDenied />} />
           <Route path="*" element={<NotFound />} />
         </Route>
-        <Route element={<PublicLayout requireAuth />}>
+        {/* Shopping pages for signed-in users, shown with the account sidebar */}
+        <Route element={<DashboardLayout isAdmin={false} />}>
           <Route path="/cart" element={<Cart />} />
           <Route path="/wishlist" element={<Wishlist />} />
           <Route path="/order-confirmation" element={<OrderConfirmation />} />
@@ -92,6 +99,7 @@ export default function App() {
         </Route>
 
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

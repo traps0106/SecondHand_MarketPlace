@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listMyOrders, setOrderStatus } from '../../api/orders';
 import OrderDetail, { StatusBadge } from '../../components/OrderTracking';
+import { ContactLinks, Rating, ReviewPanel } from '../../components/Rating';
 import { formatDate, orderNumber } from '../../utils/format';
+import useOrderUpdates from '../../hooks/useOrderUpdates';
 
 export default function OrderHistory() {
     const [orders, setOrders] = useState(null);
@@ -12,14 +14,17 @@ export default function OrderHistory() {
     const [selectedId, setSelectedId] = useState(null);
     const [busy, setBusy] = useState(false);
 
-    useEffect(() => {
+    const load = useCallback(() => {
         listMyOrders()
             .then((r) => {
                 setOrders(r.items);
-                setSelectedId(r.items[0]?.id ?? null);
+                setSelectedId((id) => (r.items.some((o) => o.id === id) ? id : r.items[0]?.id ?? null));
             })
             .catch((e) => setError(e.message));
     }, []);
+
+    useEffect(load, [load]);
+    useOrderUpdates(orders, load);
 
     const shown = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -112,7 +117,8 @@ export default function OrderHistory() {
             </div>
 
             {selected && (
-                <OrderDetail order={selected} counterpart={`Seller: ${selected.seller ?? 'Unknown'}`}>
+                <OrderDetail order={selected} counterpart={<>Seller: {selected.seller ?? 'Unknown'} <Rating rating={selected.sellerRating} /></>}>
+                    <ContactLinks contact={selected.sellerContact} />
                     <div className="inline-actions">
                         {selected.status === 'pending' && (
                             <button type="button" className="btn-secondary" disabled={busy}
@@ -126,6 +132,8 @@ export default function OrderHistory() {
                             </button>
                         )}
                     </div>
+                    <ReviewPanel key={selected.id} order={selected}
+                        onReviewed={(updated) => setOrders((list) => list.map((o) => (o.id === updated.id ? updated : o)))} />
                 </OrderDetail>
             )}
         </div>

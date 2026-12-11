@@ -1,6 +1,6 @@
 import { ROLES, USER_STATUS } from "../config/auth.js";
 import { getDB } from "../config/db.js";
-import { ORDER_STATUS } from "./orders.js";
+import { ORDER_STATUS, advanceSimulatedOrders } from "./orders.js";
 
 // Figures for the admin dashboard, computed by MongoDB from the live data.
 // Daily series are grouped by calendar day in the marketplace's time zone and
@@ -31,6 +31,7 @@ const money = (value) => Math.round(value * 1000) / 1000; // BHD has 3 decimals
 
 export async function getDashboardStats({ days = 30 } = {}) {
     const db = getDB();
+    await advanceSimulatedOrders(); // so order statuses are current
     const since = new Date(Date.now() - days * DAY_MS);
     const dayList = lastDays(days);
 

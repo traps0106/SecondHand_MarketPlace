@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { addToCart } from '../../api/cart';
 import { getWishlist, unsaveItem } from '../../api/wishlist';
 import { formatBHD, yearRange } from '../../utils/format';
+import { Rating } from '../../components/Rating';
 
 export default function Wishlist() {
     const [list, setList] = useState(null);
@@ -46,8 +47,8 @@ export default function Wishlist() {
                 list.items.map(({ part }) => (
                     <section className="card" key={part.id} aria-label={part.name}>
                         <h3 className="card-title"><Link to={`/parts/${part.id}`} className="text-link">{part.name}</Link></h3>
-                        <p className="summary-line">{yearRange(part)} · {part.make} {part.model} · Seller: {part.seller}</p>
-                        <p className="summary-line">{formatBHD(part.price)} · {part.stock > 0 ? `${part.stock} in stock` : 'Currently unavailable'}</p>
+                        <p className="summary-line">{yearRange(part)} · {part.make} {part.model} · Seller: {part.seller} <Rating rating={part.sellerRating} /></p>
+                        <p className="summary-line">{formatBHD(part.price)} · {part.stock > 0 ? `${part.stock} in stock` : part.status === 'active' ? 'Sold' : 'Currently unavailable'}</p>
                         <div className="inline-actions">
                             <button type="button" className="btn-primary" disabled={part.stock < 1} onClick={() => moveToCart(part)}>Add to cart</button>
                             <button type="button" className="btn-secondary" onClick={() => remove(part.id)}>Remove</button>

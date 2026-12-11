@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getCurrentUser } from '../../auth';
 import { listMyListings } from '../../api/seller';
 import { listMyOrders, listSoldOrders } from '../../api/orders';
 import useMeta from '../../hooks/useMeta';
 import OrderRow from '../../components/OrderRow';
+import useOrderUpdates from '../../hooks/useOrderUpdates';
+import { getSeller } from '../../api/sellers';
+import { Rating } from '../../components/Rating';
 import { formatAmount } from '../../utils/format';
 
 // Account dashboard. Sellers also see their listings and received orders.
@@ -15,13 +18,21 @@ export default function AccountOverview() {
     const [sold, setSold] = useState(null);
     const [bought, setBought] = useState(null);
     const [error, setError] = useState('');
+    const [rating, setRating] = useState(null);
 
-    useEffect(() => {
+    const loadOrders = useCallback(() => {
         const fail = (e) => setError(e.message);
         listMyOrders().then((r) => setBought(r.items)).catch(fail);
-        listMyListings().then((r) => setListings(r.items)).catch(fail);
         listSoldOrders().then((r) => setSold(r.items)).catch(fail);
     }, []);
+
+    useEffect(() => {
+        listMyListings().then((r) => setListings(r.items)).catch((e) => setError(e.message));
+        if (user?.id) getSeller(user.id).then((s) => setRating(s.rating)).catch(() => {});
+        loadOrders();
+    }, [loadOrders, user?.id]);
+    const allOrders = useMemo(() => [...(bought ?? []), ...(sold ?? [])], [bought, sold]);
+    useOrderUpdates(allOrders, loadOrders);
 
     const stat = (label, value) => (
         <div className="card" style={{ flex: 1, minWidth: '9rem' }}>
@@ -34,7 +45,7 @@ export default function AccountOverview() {
         <div>
             <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                    <h2 className="card-title">{user?.name}</h2>
+                    <h2 className="card-title">{user?.name} <Rating rating={rating} showEmpty /></h2>
                     <p className="card-subtitle" style={{ margin: 0 }}>
                         {user?.email}
                     </p>

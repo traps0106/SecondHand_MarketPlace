@@ -11,8 +11,8 @@ export const loginWithCode = (mfaToken, code) =>
     apiRequest('/api/auth/login/mfa', { method: 'POST', body: { mfaToken, code } });
 
 // POST /api/auth/register. The account is always created as a normal user.
-export const register = ({ name, email, password, accountType }) =>
-    apiRequest('/api/auth/register', { method: 'POST', body: { name, email, password, accountType } });
+export const register = ({ name, email, password, accountType, phone }) =>
+    apiRequest('/api/auth/register', { method: 'POST', body: { name, email, password, accountType, phone } });
 
 // Password reset: the server answers the same whether or not the email exists.
 export const forgotPassword = (email) =>
@@ -26,6 +26,8 @@ const send = (path, options = {}) => apiRequest(`/api/auth${path}`, { ...options
 
 export const getMe = () => send('/me');
 export const updateName = (name) => send('/me', { method: 'PATCH', body: { name } });
+// { name?, phone? }; phone "" removes the number.
+export const updateProfile = (changes) => send('/me', { method: 'PATCH', body: changes });
 export const changePassword = (currentPassword, newPassword) =>
     send('/me/password', { method: 'PATCH', body: { currentPassword, newPassword } });
 export const deleteMyAccount = (password) => send('/me', { method: 'DELETE', body: { password } });

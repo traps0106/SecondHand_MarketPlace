@@ -13,6 +13,7 @@ process.env.JWT_SECRET = "test-secret-test-secret-test-secret-123456";
 process.env.MFA_ENCRYPTION_KEY = "0".repeat(64); // test-only key
 process.env.RATE_LIMIT_DISABLED = "true";
 process.env.BCRYPT_ROUNDS = "4"; // fast hashing for tests only
+process.env.ORDER_SIMULATION = "false"; // orders stay where the test puts them
 
 const { default: app } = await import("../app.js");
 const { connectDB, getDB } = await import("../config/db.js");

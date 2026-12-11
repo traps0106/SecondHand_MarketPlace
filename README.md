@@ -107,7 +107,8 @@ through the website.
 ### Page map
 | Area | Routes |
 |---|---|
-| Public | `/browse`, `/parts/:id`, `/cart`, `/order-confirmation` (needs sign-in), `/access-denied` |
+| Public | `/browse`, `/parts/:id`, `/access-denied` |
+| Shopping (sign-in, with the account sidebar) | `/cart`, `/wishlist`, `/order-confirmation` |
 | Auth | `/login`, `/register`, `/forgot-password`, `/accept-invite` (from an invitation email) |
 | Account | `/account/overview`, `/listings`, `/listings/new`, `/listings/:id/edit`, `/inventory`, `/sold-items`, `/order-history`, `/personal-details`, `/security` |
 | Admin | `/admin/dashboard`, `/admin/users` (buyers and sellers), `/admin/moderation`, `/admin/administrators`, `/admin/audit-logs`, `/admin/account` |
@@ -143,6 +144,8 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 | GET/PUT/DELETE | `/api/wishlist`, `/api/wishlist/:listingId` | Saved items (`/ids` lists saved ids) |
 | POST / GET | `/api/orders` | Place an order (one order per seller) / my orders |
 | GET | `/api/orders/sold` | Orders for my parts (seller view) |
+| POST | `/api/orders/:id/review` | Buyer rates the seller of a completed order: `{ rating: 1-5, comment? }`, once |
+| GET | `/api/sellers/:id` | Seller name, rating and latest reviews; contact details (email, mobile) for signed-in callers |
 | GET / PATCH | `/api/orders/:id`, `/api/orders/:id/status` | Buyer or seller only. `shipped`, `completed`, `cancelled` (cancelling restores stock) |
 | GET | `/api/seller/listings?search=&status=` | The caller's listings |
 | GET | `/api/seller/listings/:id` | One of the caller's listings |
@@ -224,5 +227,19 @@ Frontend/
 ```
 
 ## Notes
-- Orders are simulated and no payment is taken.
+- Orders are simulated and no payment is taken. Delivery is simulated too: an order ships 20 seconds after it is
+  placed and completes 20 seconds after shipping (`ORDER_SIM_SHIP_SECONDS`, `ORDER_SIM_DELIVER_SECONDS`;
+  `ORDER_SIMULATION=false` turns it off). Sellers can still ship earlier by hand, and buyers can cancel while an order
+  is processing. The order pages update by themselves as each step happens.
+- Once an order is completed, the buyer can rate the seller from 1 to 5 stars with an optional review (once per order),
+  from the order confirmation page or Order history. A seller's average rating shows next to their name across the
+  site (catalogue, part page, cart, saved items, orders, admin user list). Administrators never have a rating.
+- Signed-in users see a seller's email, and mobile number if the seller added one (at registration or under Personal
+  details), on the part page, and the buyer also sees them on the order. Visitors who are not signed in see neither.
+- Performance: only the catalogue is in the first JavaScript download (other pages load on demand), the header is
+  in `index.html` so it shows before the app starts, fonts don't block rendering and API responses are compressed.
+  Run Lighthouse against a production build (`npm run build && npm run preview`), not `npm run dev`, which serves
+  unbundled source files and always scores low.
+- When the last unit of a part is bought it leaves the catalogue at once, shows as sold on its page and in other
+  people's carts and saved items, and cannot be ordered again. Cancelling the order puts it back on sale.
 - Each listing has at most one photo, hosted on ImgBB.

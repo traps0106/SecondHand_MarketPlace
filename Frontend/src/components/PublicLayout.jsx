@@ -1,23 +1,14 @@
-import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { isAdmin, isSignedIn, rememberReturnPath, signOut } from '../auth';
+import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Suspense } from 'react';
+import { isAdmin, isSignedIn, signOut } from '../auth';
+import PageLoading from './PageLoading';
 
-// Pages for buying: administrators are staff accounts and never buy or sell.
-const SHOPPING_ONLY = ['/cart', '/wishlist', '/order-confirmation'];
-
-// Header + main landmark for public / buyer-facing pages (browse, details, errors).
-export default function PublicLayout({ requireAuth = false }) {
+// Header + main landmark for public pages (browse, details, errors). The cart,
+// saved items and order confirmation use the account layout (DashboardLayout).
+export default function PublicLayout() {
     const navigate = useNavigate();
-    const location = useLocation();
     const signedIn = isSignedIn();
     const admin = isAdmin();
-
-    if (requireAuth && !signedIn) {
-        rememberReturnPath(location.pathname + location.search);
-        return <Navigate to="/login" replace />;
-    }
-    if (admin && SHOPPING_ONLY.includes(location.pathname)) {
-        return <Navigate to="/browse" replace state={{ adminNotice: true }} />;
-    }
 
     const handleLogout = () => {
         signOut();
@@ -61,7 +52,7 @@ export default function PublicLayout({ requireAuth = false }) {
                 </div>
             )}
             <main id="main-content" tabIndex={-1} className="public-main">
-                <Outlet />
+                <Suspense fallback={<PageLoading />}><Outlet /></Suspense>
             </main>
         </div>
     );

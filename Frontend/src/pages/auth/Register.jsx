@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { register } from '../../api/session';
-import { PASSWORD_MIN_LENGTH, passwordProblem } from '../../utils/format';
+import { PASSWORD_MIN_LENGTH, passwordProblem, phoneProblem } from '../../utils/format';
 
 function validate(v) {
     const e = {};
@@ -10,6 +10,7 @@ function validate(v) {
     const problem = passwordProblem(v.password);
     if (problem) e.password = problem;
     if (v.confirm !== v.password || !v.confirm) e.confirm = 'Passwords do not match';
+    if (phoneProblem(v.contact)) e.contact = phoneProblem(v.contact);
     if (!v.terms) e.terms = 'You must agree to the Terms of use and Privacy policy';
     return e;
 }
@@ -37,13 +38,18 @@ export default function Register() {
                     email: values.email.trim(),
                     password: values.password,
                     accountType: values.sellerName.trim() ? 'seller' : 'buyer',
+                    phone: values.contact.trim() || undefined,
                 });
                 navigate('/login', { state: { registered: true } });
                 return;
             } catch (err) {
                 // Server-side problems (duplicate email, weak password, ...) show on the field.
-                const field = err.status === 409 || err.details?.email ? 'email' : 'password';
-                found[field] = err.details?.[field] ?? err.message;
+                if (err.details?.phone) {
+                    found.contact = err.details.phone;
+                } else {
+                    const field = err.status === 409 || err.details?.email ? 'email' : 'password';
+                    found[field] = err.details?.[field] ?? err.message;
+                }
             }
         }
         setErrors(found);
@@ -108,9 +114,11 @@ export default function Register() {
                                 value={values.sellerName} onChange={set('sellerName')} />
                         </div>
                         <div className="form-group" style={{ flex: 1 }}>
-                            <label htmlFor="contact">Contact no.</label>
+                            <label htmlFor="contact">Mobile number</label>
                             <input id="contact" type="tel" autoComplete="tel" className="form-input" placeholder="+973 3600 1200"
-                                value={values.contact} onChange={set('contact')} />
+                                value={values.contact} onChange={set('contact')} {...describe('contact')} />
+                            <p className="field-hint">Optional. Shown to signed-in buyers so they can contact you.</p>
+                            {error('contact')}
                         </div>
                     </div>
                     <div className="form-group">

@@ -6,11 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://i.ibb.co" crossorigin />
+    <!-- Web fonts load without blocking the first paint (text shows in a system font until they arrive). -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700;800&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700;800&display=swap" /></noscript>
+    <meta name="description" content="Parts Market: honest secondhand car parts from local sellers." />
     <title>Parts Market</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- A static header shown at once, before the app's JavaScript has loaded; React replaces it on start. -->
+    <div id="root"><div><header class="app-header public-header"><h1><a href="/browse" class="brand-link">Parts Market<span class="brand-tag">pre-loved car parts</span></a></h1><nav aria-label="Main" class="public-nav"><a href="/browse" class="public-nav-link">Browse parts</a><a href="/cart" class="public-nav-link">Cart</a><a href="/login" class="public-nav-link">Log in</a><a href="/register" class="btn-primary btn-link">Create account</a></nav></header></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

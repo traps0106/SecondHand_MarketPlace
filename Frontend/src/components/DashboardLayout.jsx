@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import PageLoading from './PageLoading';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { getCurrentUser, isAdmin as hasAdminRole, isSignedIn, rememberReturnPath, signOut } from '../auth';
 import { countPendingListings } from '../api/admin';
@@ -7,7 +8,8 @@ import useAutoRefresh from '../hooks/useAutoRefresh';
 const navClass = ({ isActive }) => `nav-item ${isActive ? 'active' : ''}`;
 
 // Account pages that also exist for administrators, inside the admin portal.
-// Every other /account page is for buying and selling, which admins don't do.
+// Every other page here (the /account pages, cart, saved items) is for buying
+// and selling, which admins don't do.
 const ADMIN_EQUIVALENT = {
     'personal-details': '/admin/account',
     security: '/admin/account',
@@ -37,10 +39,11 @@ function UserNav() {
     return (
         <>
             <NavLink to="/account/overview" className={navClass}>Overview</NavLink>
+            <NavLink to="/cart" className={navClass}>Shopping cart</NavLink>
+            <NavLink to="/wishlist" className={navClass}>Saved items</NavLink>
             <NavLink to="/account/listings" className={navClass}>My listings</NavLink>
             <NavLink to="/account/inventory" className={navClass}>Inventory</NavLink>
             <NavLink to="/account/sold-items" className={navClass}>Sold items</NavLink>
-            <NavLink to="/wishlist" className={navClass}>Saved items</NavLink>
             <NavLink to="/account/order-history" className={navClass}>Order history</NavLink>
             <NavLink to="/account/personal-details" className={navClass}>Personal details</NavLink>
             <NavLink to="/account/security" className={navClass}>Security</NavLink>
@@ -113,7 +116,7 @@ export default function DashboardLayout({ isAdmin = false }) {
                 </aside>
 
                 <main className="main-content" id="main-content" tabIndex={-1}>
-                    <Outlet />
+                    <Suspense fallback={<PageLoading />}><Outlet /></Suspense>
                 </main>
             </div>
         </div>

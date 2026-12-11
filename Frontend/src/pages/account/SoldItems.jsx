@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { listSoldOrders, setOrderStatus } from '../../api/orders';
 import OrderDetail, { StatusBadge } from '../../components/OrderTracking';
+import { Rating } from '../../components/Rating';
 import { formatDate, orderNumber } from '../../utils/format';
+import useOrderUpdates from '../../hooks/useOrderUpdates';
 
 // Seller side: orders for my parts, with fulfilment (ship, complete, cancel).
 export default function SoldItems() {
@@ -12,14 +14,17 @@ export default function SoldItems() {
     const [selectedId, setSelectedId] = useState(null);
     const [busy, setBusy] = useState(false);
 
-    useEffect(() => {
+    const load = useCallback(() => {
         listSoldOrders()
             .then((r) => {
                 setOrders(r.items);
-                setSelectedId(r.items[0]?.id ?? null);
+                setSelectedId((id) => (r.items.some((o) => o.id === id) ? id : r.items[0]?.id ?? null));
             })
             .catch((e) => setError(e.message));
     }, []);
+
+    useEffect(load, [load]);
+    useOrderUpdates(orders, load);
 
     const shown = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -117,7 +122,7 @@ export default function SoldItems() {
             </div>
 
             {selected && (
-                <OrderDetail order={selected} counterpart={`Buyer: ${selected.buyer ?? 'Unknown'}`}>
+                <OrderDetail order={selected} counterpart={<>Buyer: {selected.buyer ?? 'Unknown'} <Rating rating={selected.buyerRating} /></>}>
                     <div className="inline-actions">
                         {selected.status === 'pending' && (
                             <button type="button" className="btn-primary" disabled={busy} onClick={() => change(selected, 'shipped')}>Mark as shipped</button>

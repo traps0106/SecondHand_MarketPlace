@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { formatBHD, yearRange } from '../../utils/format';
 import { clearCart, getCart, removeFromCart, setCartQty } from '../../api/cart';
 import { placeOrder } from '../../api/orders';
+import { Rating } from '../../components/Rating';
 
 export default function Cart() {
     const [cart, setCart] = useState(null);
@@ -61,11 +62,11 @@ export default function Cart() {
                                 <Link to={`/parts/${part.id}`} className="text-link">{part.name}</Link>
                             </h3>
                             <p className="summary-line">
-                                {yearRange(part)} · {part.make} {part.model} · Seller: {part.seller}
+                                {yearRange(part)} · {part.make} {part.model} · Seller: {part.seller} <Rating rating={part.sellerRating} />
                             </p>
                             <p className="summary-line">{formatBHD(part.price)} each · {part.stock} in stock</p>
                             {stockIssue === 'out_of_stock' && (
-                                <p className="summary-line" role="alert">This part is now out of stock — remove it to continue.</p>
+                                <p className="summary-line" role="alert">Someone else has bought this part, so it is no longer available. Remove it to continue.</p>
                             )}
                             {stockIssue === 'reduced' && (
                                 <p className="summary-line" role="alert">Only {part.stock} left, quantity reduced.</p>
