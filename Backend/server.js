@@ -5,7 +5,7 @@ import { getJwtSecret, getMfaEncryptionKey } from "./config/auth.js";
 import { ensureAdminInviteIndexes } from "./repositories/adminInvites.js";
 import { ensureAuditLogIndexes } from "./repositories/auditLogs.js";
 import { ensureUserIndexes } from "./repositories/users.js";
-import { ensureOrderIndexes } from "./repositories/orders.js";
+import { ensureOrderIndexes, releaseExpiredCheckouts } from "./repositories/orders.js";
 import { ensurePasswordResetIndexes } from "./repositories/passwordResets.js";
 import { ensureWishlistIndexes } from "./repositories/wishlist.js";
 import { ensureSellerListingIndexes } from "./repositories/sellerListings.js";
@@ -29,6 +29,13 @@ async function startServer() {
         await ensureUserIndexes();
         await ensureAdminInviteIndexes();
         await ensureAuditLogIndexes();
+
+        // Give back stock held for checkouts that were never paid.
+        setInterval(() => {
+            releaseExpiredCheckouts()
+                .then((n) => n && console.log(`[checkout] released ${n} unpaid order(s) whose payment time ran out`))
+                .catch((err) => console.error("[checkout] could not release expired checkouts:", err.message));
+        }, 60_000).unref();
 
         app.listen(PORT, () => {
             console.log(`Server running on port ${PORT}`);

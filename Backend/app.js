@@ -5,6 +5,7 @@ import helmet from "helmet";
 import adminRoutes from "./routes/admin.js";
 import authRoutes from "./routes/auth.js";
 import cartRoutes from "./routes/cart.js";
+import checkoutRoutes from "./routes/checkout.js";
 import inviteRoutes from "./routes/invites.js";
 import metaRoutes from "./routes/meta.js";
 import orderRoutes from "./routes/orders.js";
@@ -45,6 +46,7 @@ app.use("/api/session", sessionRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/parts", partRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/checkout", checkoutRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/seller/listings", sellerListingRoutes);
 
