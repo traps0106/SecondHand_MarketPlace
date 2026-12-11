@@ -4,7 +4,8 @@ import useConfirm from '../../hooks/useConfirm';
 import { listSoldOrders, setOrderStatus } from '../../api/orders';
 import OrderDetail, { StatusBadge } from '../../components/OrderTracking';
 import { Rating } from '../../components/Rating';
-import { formatDate, orderNumber } from '../../utils/format';
+import { formatAmount, formatBHD, formatDate, orderNumber } from '../../utils/format';
+import { percent, sellerEarningsSummary } from '../../utils/fees';
 import useOrderUpdates from '../../hooks/useOrderUpdates';
 
 // Seller side: orders for my parts, with fulfilment (ship, complete, cancel).
@@ -44,6 +45,8 @@ export default function SoldItems() {
     }, [orders, search, status]);
 
     const selected = orders?.find((o) => o.id === selectedId) ?? null;
+    const earnings = useMemo(() => sellerEarningsSummary(orders), [orders]);
+    const commissionRate = orders?.find((o) => o.sellerCommissionRate)?.sellerCommissionRate;
 
     const cancelSelected = async () => {
         const ok = await confirm({
@@ -80,6 +83,31 @@ export default function SoldItems() {
 
             {error && <div className="banner" role="alert">{error}</div>}
 
+            {orders && orders.length > 0 && (
+                <div className="stat-grid">
+                    <div className="stat-tile">
+                        <p className="stat-label">You earned</p>
+                        <p className="stat-value">{formatBHD(earnings.earnings)}</p>
+                        <p className="stat-sub">From {earnings.orders} {earnings.orders === 1 ? 'sale' : 'sales'} · cancelled orders are refunded and not counted</p>
+                    </div>
+                    <div className="stat-tile">
+                        <p className="stat-label">Settled</p>
+                        <p className="stat-value">{formatBHD(earnings.settled)}</p>
+                        <p className="stat-sub">Completed orders</p>
+                    </div>
+                    <div className="stat-tile">
+                        <p className="stat-label">On the way</p>
+                        <p className="stat-value">{formatBHD(earnings.onTheWay)}</p>
+                        <p className="stat-sub">Processing or shipped</p>
+                    </div>
+                    <div className="stat-tile">
+                        <p className="stat-label">Sales and commission</p>
+                        <p className="stat-value">{formatBHD(earnings.sales)}</p>
+                        <p className="stat-sub">−{formatBHD(earnings.commission)} Parts Market commission{commissionRate ? ` (${percent(commissionRate)})` : ''}</p>
+                    </div>
+                </div>
+            )}
+
             <div className="filter-toolbar">
                 <div className="filter-search">
                     <label htmlFor="sold-search">Search received orders</label>
@@ -115,11 +143,13 @@ export default function SoldItems() {
                                     <th scope="col">Buyer</th>
                                     <th scope="col">Secondhand car part</th>
                                     <th scope="col">Qty</th>
+                                    <th scope="col" className="num">Sale</th>
+                                    <th scope="col" className="num">You earn</th>
                                     <th scope="col">Status</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {shown.length === 0 && <tr><td colSpan="6">No matching orders found.</td></tr>}
+                                {shown.length === 0 && <tr><td colSpan="8">No matching orders found.</td></tr>}
                                 {shown.map((o) => (
                                     <tr key={o.id} className={o.id === selectedId ? 'selected-order-row' : ''} tabIndex={0}
                                         aria-label={`View order ${orderNumber(o.id)}`}
@@ -130,6 +160,8 @@ export default function SoldItems() {
                                         <td>{o.buyer ?? 'Unknown'}</td>
                                         <td>{o.items.map((i) => i.title).join(', ')}</td>
                                         <td>{o.items.reduce((n, i) => n + i.quantity, 0)}</td>
+                                        <td className="num">{formatAmount(o.totalAmount)}</td>
+                                        <td className="num">{o.status === 'cancelled' ? <span title="Refunded to the buyer">—</span> : <strong>{formatAmount(o.sellerEarnings ?? o.totalAmount)}</strong>}</td>
                                         <td><StatusBadge status={o.status} /></td>
                                     </tr>
                                 ))}

@@ -42,6 +42,7 @@ const UserManagement = lazy(() => import('./pages/admin/UserManagement'));
 const ListingModeration = lazy(() => import('./pages/admin/ListingModeration'));
 const AuditLogs = lazy(() => import('./pages/admin/AuditLogs'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const Revenue = lazy(() => import('./pages/admin/Revenue'));
 const Administrators = lazy(() => import('./pages/admin/Administrators'));
 const AdminAccount = lazy(() => import('./pages/admin/AdminAccount'));
 
@@ -98,6 +99,7 @@ export default function App() {
         <Route path="/admin" element={<DashboardLayout isAdmin={true} />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboard />} />
+          <Route path="revenue" element={<Revenue />} />
           <Route path="users" element={<UserManagement />} />
           <Route path="moderation" element={<ListingModeration />} />
           <Route path="administrators" element={<Administrators />} />
