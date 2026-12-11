@@ -56,7 +56,7 @@ export default function Security({ admin = false }) {
         try {
             await deleteMyAccount(deletePassword);
             signOut();
-            navigate('/login', { state: { deleted: true } });
+            navigate('/login', { state: { deleted: true }, replace: true });
         } catch (err) {
             setDeleteError(err.message);
         }

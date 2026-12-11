@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { deleteListing, listAllListings, moderateListing } from '../../api/admin';
+import useConfirm from '../../hooks/useConfirm';
 import useAutoRefresh from '../../hooks/useAutoRefresh';
 import useMeta from '../../hooks/useMeta';
 import { formatBHD } from '../../utils/format';
@@ -25,6 +26,7 @@ export default function ListingModeration() {
     const [reasonError, setReasonError] = useState('');
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState(null);
+    const confirm = useConfirm();
 
     const load = useCallback(
         () =>
@@ -98,7 +100,13 @@ export default function ListingModeration() {
     };
 
     const remove = async () => {
-        if (!window.confirm(`Delete "${selected.name}" permanently? It is also removed from every cart.`)) return;
+        const ok = await confirm({
+            title: `Delete "${selected.name}"?`,
+            message: 'The listing is removed permanently, including from every cart. Rejecting it instead lets the seller fix it.',
+            confirmLabel: 'Delete listing',
+            tone: 'danger',
+        });
+        if (!ok) return;
         setBusy(true);
         try {
             await deleteListing(selected.id);

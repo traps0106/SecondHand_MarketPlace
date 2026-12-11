@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createListing, getMyListing, updateListing } from '../../api/seller';
 import useMeta from '../../hooks/useMeta';
 import { formatAmount } from '../../utils/format';
+import BackButton from '../../components/BackButton';
 
 const EMPTY = {
     name: '', category: '', make: '', model: '', year: '',
@@ -119,10 +120,10 @@ export default function ListingForm({ mode = 'create' }) {
                     Object.entries(payload).filter(([field]) => values[field] !== original[field]),
                 );
                 if (Object.keys(changes).length || image) await updateListing(id, changes, image);
-                navigate('/account/listings', { state: { result: 'updated' } });
+                navigate('/account/listings', { state: { result: 'updated' }, replace: true });
             } else {
                 await createListing(payload, image);
-                navigate('/account/listings', { state: { result: 'created' } });
+                navigate('/account/listings', { state: { result: 'created' }, replace: true });
             }
         } catch (err) {
             setErrors(err.details ?? {});
@@ -139,7 +140,7 @@ export default function ListingForm({ mode = 'create' }) {
             <div className="card">
                 <h2 className="card-title">Listing not found</h2>
                 <p>This listing does not exist or belongs to another seller.</p>
-                <Link to="/account/listings" className="text-link">Back to my listings</Link>
+                <Link to="/account/listings" className="btn-secondary btn-link">Back to my listings</Link>
             </div>
         );
     }
@@ -172,6 +173,7 @@ export default function ListingForm({ mode = 'create' }) {
 
     return (
         <div>
+            <BackButton to="/account/listings" label="Back to my listings" />
             <div className="page-heading">
                 <h2>{isEdit ? `Edit listing · ${original?.name}` : 'Create listing'}</h2>
                 <p>

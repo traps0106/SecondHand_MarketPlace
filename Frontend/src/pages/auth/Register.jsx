@@ -38,7 +38,7 @@ export default function Register() {
                     password: values.password,
                     accountType: values.sellerName.trim() ? 'seller' : 'buyer',
                 });
-                navigate('/login', { state: { registered: true } });
+                navigate('/login', { state: { registered: true }, replace: true });
                 return;
             } catch (err) {
                 // Server-side problems (duplicate email, weak password, ...) show on the field.

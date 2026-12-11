@@ -6,7 +6,8 @@ import { formatBHD, formatDateTime, orderNumber, orderStatusLabel } from '../../
 // client: totals, status and stock come from the API response.
 export default function OrderConfirmation() {
     const { state } = useLocation();
-    if (!state?.order) return <Navigate to="/browse" replace />;
+    // Reached by Back or a refresh, there is no fresh order to show: open the order history instead.
+    if (!state?.order) return <Navigate to="/account/order-history" replace />;
     const orders = state.order.orders ?? [state.order];
 
     return (

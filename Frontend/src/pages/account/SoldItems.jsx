@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import useConfirm from '../../hooks/useConfirm';
 import { listSoldOrders, setOrderStatus } from '../../api/orders';
 import OrderDetail, { StatusBadge } from '../../components/OrderTracking';
 import { formatDate, orderNumber } from '../../utils/format';
@@ -9,7 +11,10 @@ export default function SoldItems() {
     const [error, setError] = useState('');
     const [search, setSearch] = useState('');
     const [status, setStatus] = useState('all');
-    const [selectedId, setSelectedId] = useState(null);
+    // ?order=<id> (from Overview) opens that order straight away.
+    const [params] = useSearchParams();
+    const [selectedId, setSelectedId] = useState(params.get('order'));
+    const confirm = useConfirm();
     const [busy, setBusy] = useState(false);
 
     useEffect(() => {
@@ -34,6 +39,17 @@ export default function SoldItems() {
     }, [orders, search, status]);
 
     const selected = orders?.find((o) => o.id === selectedId) ?? null;
+
+    const cancelSelected = async () => {
+        const ok = await confirm({
+            title: `Cancel order ${orderNumber(selected.id)}?`,
+            message: 'The stock goes back on your listing.',
+            confirmLabel: 'Cancel order',
+            cancelLabel: 'Keep order',
+            tone: 'danger',
+        });
+        if (ok) change(selected, 'cancelled');
+    };
 
     const change = async (order, next) => {
         setBusy(true);
@@ -127,7 +143,7 @@ export default function SoldItems() {
                         )}
                         {(selected.status === 'pending' || selected.status === 'shipped') && (
                             <button type="button" className="btn-secondary" disabled={busy}
-                                onClick={() => window.confirm('Cancel this order? The stock goes back on your listing.') && change(selected, 'cancelled')}>
+                                onClick={cancelSelected}>
                                 Cancel order
                             </button>
                         )}

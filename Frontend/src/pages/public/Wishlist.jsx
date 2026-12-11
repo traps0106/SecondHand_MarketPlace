@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { addToCart } from '../../api/cart';
+import BackButton from '../../components/BackButton';
+import PartThumb from '../../components/PartThumb';
 import { getWishlist, unsaveItem } from '../../api/wishlist';
 import { formatBHD, yearRange } from '../../utils/format';
 
@@ -33,6 +35,7 @@ export default function Wishlist() {
 
     return (
         <div>
+            <BackButton to="browse" label="Back to browse" />
             <h2 className="page-heading">Saved items</h2>
             {message && (
                 <div className={`banner ${message.ok ? 'banner-success' : ''}`} role={message.ok ? 'status' : 'alert'}>
@@ -41,17 +44,20 @@ export default function Wishlist() {
             )}
 
             {list.items.length === 0 ? (
-                <p>Nothing saved yet. <Link to="/browse" className="text-link">Browse parts</Link> and press “Save” on the ones you like.</p>
+                <p>Nothing saved yet. <Link to="/browse" className="text-link">Browse parts</Link> and press the bookmark on the ones you like.</p>
             ) : (
                 list.items.map(({ part }) => (
-                    <section className="card" key={part.id} aria-label={part.name}>
-                        <h3 className="card-title"><Link to={`/parts/${part.id}`} className="text-link">{part.name}</Link></h3>
-                        <p className="summary-line">{yearRange(part)} · {part.make} {part.model} · Seller: {part.seller}</p>
-                        <p className="summary-line">{formatBHD(part.price)} · {part.stock > 0 ? `${part.stock} in stock` : 'Currently unavailable'}</p>
-                        <div className="inline-actions">
-                            <button type="button" className="btn-primary" disabled={part.stock < 1} onClick={() => moveToCart(part)}>Add to cart</button>
-                            <button type="button" className="btn-secondary" onClick={() => remove(part.id)}>Remove</button>
+                    <section className="card clickable-card item-card" key={part.id} aria-label={part.name}>
+                        <div className="item-card-body">
+                            <h3 className="card-title"><Link to={`/parts/${part.id}`} className="card-link">{part.name}</Link></h3>
+                            <p className="summary-line">{yearRange(part)} · {part.make} {part.model} · Seller: {part.seller}</p>
+                            <p className="summary-line">{formatBHD(part.price)} · {part.stock > 0 ? `${part.stock} in stock` : 'Currently unavailable'}</p>
+                            <div className="inline-actions">
+                                <button type="button" className="btn-primary" disabled={part.stock < 1} onClick={() => moveToCart(part)}>Add to cart</button>
+                                <button type="button" className="btn-secondary" onClick={() => remove(part.id)}>Remove</button>
+                            </div>
                         </div>
+                        <PartThumb part={part} />
                     </section>
                 ))
             )}

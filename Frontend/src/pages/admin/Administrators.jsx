@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getCurrentUser, isRootAdmin } from '../../auth';
 import { deleteUser, listInvites, listUsers, resendInvite, revokeInvite, sendInvite, updateUser } from '../../api/admin';
+import useConfirm from '../../hooks/useConfirm';
 import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const formatDate = (value) =>
@@ -22,6 +23,7 @@ export default function Administrators() {
     const [emailError, setEmailError] = useState('');
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState(null); // { kind, text, link? }
+    const confirm = useConfirm();
 
     const fetchAll = useCallback(
         () =>
@@ -62,9 +64,17 @@ export default function Administrators() {
         }
     };
 
-    const askReason = (question) => {
-        const answer = window.prompt(`${question}\n\nReason (optional, saved in the audit log):`, '');
-        return answer === null ? null : answer.trim();
+    // In-page dialog with an optional reason. Resolves to the reason ('' when
+    // none was given) or null when cancelled.
+    const askReason = async ({ title, message, confirmLabel, tone }) => {
+        const result = await confirm({
+            title,
+            message,
+            confirmLabel,
+            tone,
+            input: { label: 'Reason', maxLength: 200, hint: 'Saved in the audit log with this action.' },
+        });
+        return result ? result.value : null;
     };
 
     const sentNotice = (verb) => (res) => ({
@@ -92,9 +102,11 @@ export default function Administrators() {
         }, sentNotice('sent'));
     };
 
-    const toggleSuspension = (admin) => {
+    const toggleSuspension = async (admin) => {
         const suspending = admin.status !== 'suspended';
-        const reason = askReason(suspending ? `Suspend ${admin.email}? They won't be able to sign in.` : `Reactivate ${admin.email}?`);
+        const reason = await askReason(suspending
+            ? { title: `Suspend ${admin.email}?`, message: "They won't be able to sign in until reactivated.", confirmLabel: 'Suspend', tone: 'danger' }
+            : { title: `Reactivate ${admin.email}?`, message: 'They can sign in again with their password and authenticator.', confirmLabel: 'Reactivate' });
         if (reason === null) return;
         return run(
             () => updateUser(admin.id, { status: suspending ? 'suspended' : 'active', ...(reason && { reason }) }),
@@ -102,14 +114,24 @@ export default function Administrators() {
         );
     };
 
-    const demote = (admin) => {
-        const reason = askReason(`Remove administrator access from ${admin.email}? They keep a normal account and lose their authenticator.`);
+    const demote = async (admin) => {
+        const reason = await askReason({
+            title: `Remove administrator access from ${admin.email}?`,
+            message: 'They keep a normal account and their authenticator is removed. Inviting them again needs a different email.',
+            confirmLabel: 'Remove access',
+            tone: 'danger',
+        });
         if (reason === null) return;
         return run(() => updateUser(admin.id, { role: 'user', ...(reason && { reason }) }), `${admin.email} is no longer an administrator.`);
     };
 
-    const remove = (admin) => {
-        const reason = askReason(`Delete the administrator account ${admin.email}? This can't be undone. The email can be invited again later.`);
+    const remove = async (admin) => {
+        const reason = await askReason({
+            title: `Delete ${admin.email}?`,
+            message: "The administrator account is deleted and can't be restored. You can invite this email again later.",
+            confirmLabel: 'Delete account',
+            tone: 'danger',
+        });
         if (reason === null) return;
         return run(() => deleteUser(admin.id, reason || undefined), `${admin.email} was deleted. You can invite this email again.`);
     };
@@ -244,8 +266,12 @@ export default function Administrators() {
                                                         <button type="button" className="btn-secondary" disabled={busy}
                                                             onClick={() => run(() => resendInvite(i.id), sentNotice('resent'))}>Resend</button>{' '}
                                                         <button type="button" className="btn-secondary" disabled={busy}
-                                                            onClick={() => window.confirm(`Revoke the invitation for ${i.email}?`) &&
-                                                                run(() => revokeInvite(i.id), `Invitation for ${i.email} revoked.`)}>Revoke</button>
+                                                            onClick={async () => (await confirm({
+                                                                title: `Revoke the invitation for ${i.email}?`,
+                                                                message: 'The link stops working straight away. You can send a new invitation later.',
+                                                                confirmLabel: 'Revoke',
+                                                                tone: 'danger',
+                                                            })) && run(() => revokeInvite(i.id), `Invitation for ${i.email} revoked.`)}>Revoke</button>
                                                     </td>
                                                 </tr>
                                             ))}
