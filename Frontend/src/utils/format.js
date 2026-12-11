@@ -14,8 +14,9 @@ export const formatDate = (d) =>
 // so it is shown as "Sold" rather than stored as a status of its own.
 export const isSoldOut = (listing) => listing.status === 'active' && listing.quantity < 1;
 
-// Order status as shown to people (the API uses pending | shipped | completed | cancelled).
+// Order status as shown to people (the API uses awaiting_payment | pending | shipped | completed | cancelled).
 export const ORDER_STATUS_LABELS = {
+    awaiting_payment: 'Awaiting payment',
     pending: 'Processing',
     shipped: 'Shipped',
     completed: 'Completed',
@@ -47,3 +48,7 @@ export function passwordProblem(password) {
     if (length > PASSWORD_MAX_LENGTH) return `Use at most ${PASSWORD_MAX_LENGTH} characters`;
     return '';
 }
+
+// PayPal charges in US dollars (BHD isn't supported). `rate` comes from /api/meta.
+export const formatUSD = (n) => `USD ${Number(n).toFixed(2)}`;
+export const bhdToUsd = (bhd, rate) => Math.round(bhd * rate * 100) / 100;

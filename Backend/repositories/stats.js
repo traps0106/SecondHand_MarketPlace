@@ -64,7 +64,7 @@ export async function getDashboardStats({ days = 30 } = {}) {
                 $group: {
                     _id: dayKey("$createdAt"),
                     count: { $sum: 1 },
-                    revenue: { $sum: { $cond: [{ $ne: ["$status", ORDER_STATUS.CANCELLED] }, { $toDouble: "$totalAmount" }, 0] } },
+                    revenue: { $sum: { $cond: [{ $in: ["$status", [ORDER_STATUS.CANCELLED, ORDER_STATUS.AWAITING_PAYMENT]] }, 0, { $toDouble: "$totalAmount" }] } },
                 },
             },
         ]).toArray(),
@@ -92,7 +92,7 @@ export async function getDashboardStats({ days = 30 } = {}) {
 
     const ordersByStatus = Object.fromEntries(Object.values(ORDER_STATUS).map((s) => [s, orderMap[s]?.count ?? 0]));
     const lifetimeRevenue = Object.values(ORDER_STATUS)
-        .filter((s) => s !== ORDER_STATUS.CANCELLED)
+        .filter((s) => s !== ORDER_STATUS.CANCELLED && s !== ORDER_STATUS.AWAITING_PAYMENT)
         .reduce((sum, s) => sum + (orderMap[s]?.value ?? 0), 0);
 
     return {

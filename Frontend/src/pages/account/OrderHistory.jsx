@@ -44,7 +44,11 @@ export default function OrderHistory() {
     const cancelSelected = async () => {
         const ok = await confirm({
             title: `Cancel order ${orderNumber(selected.id)}?`,
-            message: 'The parts go back on sale.',
+            message: selected.payment?.status === 'captured'
+                ? `You get a full refund of USD ${selected.payment.amountUsd} to your PayPal account, and the parts go back on sale.`
+                : selected.status === 'awaiting_payment'
+                    ? 'Nothing has been charged. The parts are released for other buyers.'
+                    : 'The parts go back on sale.',
             confirmLabel: 'Cancel order',
             cancelLabel: 'Keep order',
             tone: 'danger',
@@ -135,7 +139,7 @@ export default function OrderHistory() {
                 <OrderDetail order={selected} counterpart={<>Seller: {selected.seller ?? 'Unknown'} <Rating rating={selected.sellerRating} /></>}>
                     <ContactLinks contact={selected.sellerContact} />
                     <div className="inline-actions">
-                        {selected.status === 'pending' && (
+                        {(selected.status === 'pending' || selected.status === 'awaiting_payment') && (
                             <button type="button" className="btn-secondary" disabled={busy}
                                 onClick={cancelSelected}>
                                 Cancel order

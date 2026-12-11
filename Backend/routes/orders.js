@@ -3,51 +3,34 @@ import { forbidAdmins } from "../middleware/authorize.js";
 import { requireUser } from "../middleware/currentUser.js";
 import {
     ORDER_STATUS,
+    PAYMENT_STATUS,
     PurchaseError,
     changeOrderStatus,
+    findOrderDocForParty,
     findOrderForParty,
     findOrdersByBuyer,
     findOrdersBySeller,
     placeOrder,
 } from "../repositories/orders.js";
+import { getPayPalConfig } from "../config/payments.js";
+import { PaymentError, refundPayPalCapture } from "../services/paypal.js";
 import { COMMENT_MAX, RATING_MAX, RATING_MIN, ReviewError, reviewOrder } from "../repositories/reviews.js";
 import { toObjectId } from "../utils/listings.js";
+import { parseLines } from "../utils/orderLines.js";
 
 // /api/orders: buying parts and the signed-in buyer's order history.
 const router = Router();
 
 router.use(requireUser, forbidAdmins);
 
-const MAX_LINES = 20;
-const MAX_QUANTITY = 100;
-
-// Reads { items: [{ listingId, quantity }] }. The buyer always comes from the
-// JWT, and price and title always come from the database, never from the body.
-// Repeated listings are merged into one line.
-function parseLines(body) {
-    const items = body?.items;
-    if (!Array.isArray(items) || items.length < 1 || items.length > MAX_LINES) {
-        return { error: `items must be a list of 1-${MAX_LINES} lines` };
-    }
-
-    const merged = new Map();
-    for (const item of items) {
-        const listingId = toObjectId(item?.listingId);
-        const quantity = item?.quantity ?? 1;
-        if (!listingId || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
-            return { error: `Each line needs a valid listingId and a whole quantity of 1-${MAX_QUANTITY}` };
-        }
-        const key = listingId.toString();
-        const total = (merged.get(key)?.quantity ?? 0) + quantity;
-        if (total > MAX_QUANTITY) return { error: `At most ${MAX_QUANTITY} of one listing per order` };
-        merged.set(key, { listingId, quantity: total });
-    }
-    return { lines: [...merged.values()] };
-}
-
 // POST /api/orders  { items: [{ listingId, quantity }] }
 // 201 order | 400 bad input | 401 | 403 own listing | 404 gone | 409 not enough stock
 router.post("/", async (req, res) => {
+    // With PayPal switched on, every purchase goes through checkout and payment;
+    // an unpaid order could otherwise be created by calling this directly.
+    if (getPayPalConfig().enabled) {
+        return res.status(409).json({ error: "Pay with PayPal at checkout to place an order", code: "PAYMENT_REQUIRED" });
+    }
     const { lines, error } = parseLines(req.body);
     if (error) return res.status(400).json({ error });
 
@@ -97,9 +80,23 @@ router.patch("/:id/status", async (req, res) => {
         return res.status(400).json({ error: "status must be one of: shipped, completed, cancelled" });
     }
     try {
-        res.json(await changeOrderStatus(req.user._id, req.orderId, status));
+        // Cancelling a paid order refunds this order's share first. The request
+        // id makes a retry return the same refund instead of a second one.
+        let refund;
+        if (status === ORDER_STATUS.CANCELLED) {
+            const doc = await findOrderDocForParty(req.user._id, req.orderId);
+            if (doc?.payment?.status === PAYMENT_STATUS.CAPTURED && doc.status !== ORDER_STATUS.CANCELLED) {
+                const result = await refundPayPalCapture(doc.payment.captureId, doc.payment.amountUsd, `refund-${doc._id}`);
+                refund = { refundId: result.id };
+            }
+        }
+        res.json(await changeOrderStatus(req.user._id, req.orderId, status, { refund }));
     } catch (err) {
         if (err instanceof PurchaseError) return res.status(err.status).json({ error: err.message });
+        if (err instanceof PaymentError) {
+            console.error("[paypal] refund failed:", err.cause?.message ?? err.message);
+            return res.status(502).json({ error: "PayPal could not refund this order, so it was not cancelled. Try again shortly." });
+        }
         throw err;
     }
 });

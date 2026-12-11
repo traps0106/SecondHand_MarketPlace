@@ -914,6 +914,9 @@ html { scrollbar-gutter: stable; }
   border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(16, 39, 22, 0.25);
   padding: 1.5rem; width: min(440px, calc(100vw - 2rem)); background: var(--white); color: var(--black);
 }
+/* The global reset (* { margin: 0 }) removes the browser's own centring of
+   modal dialogs; put it back so dialogs sit in the middle of the screen. */
+.confirm-dialog { margin: auto; max-height: calc(100vh - 2rem); overflow-y: auto; }
 .confirm-dialog::backdrop { background: rgba(16, 39, 22, 0.45); }
 .confirm-dialog[open] { animation: dialog-in 0.15s ease-out; }
 @keyframes dialog-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -1005,3 +1008,37 @@ a.btn-secondary.btn-block { color: var(--forest); }
 }
 /* A listing whose stock has all been bought */
 .status-sold { border-color: #a84d12; background: #fdebd9; color: #7a3a0e; font-weight: 700; }
+
+/* ---- PayPal checkout ---- */
+.paypal-checkout { margin-top: 1rem; max-width: 420px; }
+.paypal-amount { font-weight: 700; color: var(--forest); margin: 0 0 0.35rem; }
+.paypal-amount span { font-weight: 400; color: var(--grey); font-size: 0.85rem; }
+.paypal-sandbox { background: #fff8e6; border: 1px solid #f0d58a; border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; font-size: 0.8rem; margin: 0 0 0.85rem; }
+.buy-now { margin-top: 1rem; }
+.payment-line { font-size: 0.85rem; margin: 0.75rem 0; padding: 0.55rem 0.75rem; border-radius: var(--radius-sm); background: var(--smoke); }
+.payment-ok { background: var(--success-bg); color: var(--success-text); }
+.payment-wait { background: #fff8e6; }
+.payment-ref { display: block; font-size: 0.75rem; opacity: 0.8; font-family: ui-monospace, monospace; }
+
+/* ---- Cart, payment and confirmation: one centred column ---- */
+.checkout-page { max-width: 760px; margin: 0 auto; }
+.checkout-page > .delete-actions { justify-content: center; }
+.order-total-card { text-align: center; }
+.order-total-card .paypal-checkout { margin: 1rem auto 0; }
+.order-total-card .paypal-sandbox { text-align: left; }
+.buy-now .paypal-checkout { margin-left: auto; margin-right: auto; }
+.buy-now { text-align: center; }
+.buy-now .paypal-sandbox { text-align: left; }
+
+/* ---- Checkout: order summary, then payment ---- */
+.btn-checkout { display: block; width: 100%; max-width: 320px; margin: 0.75rem auto 0; padding: 0.75rem; font-size: 1rem; }
+.summary-list { list-style: none; margin: 0 0 1rem; padding: 0; }
+.summary-item { display: grid; grid-template-columns: 64px 1fr auto; gap: 0.85rem; align-items: center; padding: 0.75rem 0; border-bottom: 1px solid var(--smoke); }
+.summary-item .item-card-photo { width: 64px; height: 64px; font-size: 1.25rem; }
+.summary-item-body { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.summary-item-name { color: var(--forest); font-weight: 700; text-decoration: none; }
+.summary-item-name:hover { text-decoration: underline; }
+.summary-item-total { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.summary-totals { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 1rem; margin: 0; }
+.summary-totals dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.summary-totals .summary-grand { font-size: 1.1rem; font-weight: 800; color: var(--forest); border-top: 1px solid var(--border); padding-top: 0.5rem; }

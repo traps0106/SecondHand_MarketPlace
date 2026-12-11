@@ -35,7 +35,7 @@ export default function Wishlist() {
     if (!list) return message ? <div className="banner" role="alert">{message.text}</div> : <p>Loading saved items…</p>;
 
     return (
-        <div>
+        <div className="checkout-page">
             <BackButton to="browse" label="Back to browse" />
             <h2 className="page-heading">Saved items</h2>
             {message && (

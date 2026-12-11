@@ -22,6 +22,7 @@ const AcceptInvite = lazy(() => import('./pages/auth/AcceptInvite'));
 
 // Public / Buyer Pages
 const Cart = lazy(() => import('./pages/public/Cart'));
+const Checkout = lazy(() => import('./pages/public/Checkout'));
 const OrderConfirmation = lazy(() => import('./pages/public/OrderConfirmation'));
 const Wishlist = lazy(() => import('./pages/public/Wishlist'));
 const AccessDenied = lazy(() => import('./pages/public/AccessDenied'));
@@ -61,6 +62,7 @@ export default function App() {
         </Route>
         <Route element={<PublicLayout requireAuth />}>
           <Route path="/cart" element={<Cart />} />
+          <Route path="/checkout" element={<Checkout />} />
           <Route path="/order-confirmation" element={<OrderConfirmation />} />
           <Route path="/saved" element={<Wishlist />} />
         </Route>

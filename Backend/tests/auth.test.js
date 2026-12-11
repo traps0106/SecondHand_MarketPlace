@@ -10,6 +10,7 @@ dotenv.config({ quiet: true });
 const TEST_DB = `${process.env.DB_NAME || "marketplace"}_test`;
 process.env.DB_NAME = TEST_DB;
 process.env.JWT_SECRET = "test-secret-test-secret-test-secret-123456";
+process.env.PAYPAL_CLIENT_ID = ""; // these tests use the simulated order flow, whatever .env says
 process.env.MFA_ENCRYPTION_KEY = "0".repeat(64); // test-only key
 process.env.RATE_LIMIT_DISABLED = "true";
 process.env.BCRYPT_ROUNDS = "4"; // fast hashing for tests only

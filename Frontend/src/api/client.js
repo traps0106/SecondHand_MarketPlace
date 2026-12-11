@@ -4,11 +4,12 @@ import { rememberReturnPath, signOut } from '../auth';
 // Error thrown for any non-2xx response. `details` holds per-field
 // validation messages when the server sends them.
 export class ApiError extends Error {
-    constructor(message, status, details) {
+    constructor(message, status, details, code) {
         super(message);
         this.name = 'ApiError';
         this.status = status;
         this.details = details ?? null;
+        this.code = code ?? null; // machine-readable reason, e.g. INSTRUMENT_DECLINED
     }
 }
 
@@ -39,6 +40,6 @@ export async function apiRequest(path, { method = 'GET', body, headers } = {}) {
         window.location.assign('/login?expired=1');
     }
 
-    if (!res.ok) throw new ApiError(data.error ?? `Request failed (${res.status})`, res.status, data.details);
+    if (!res.ok) throw new ApiError(data.error ?? `Request failed (${res.status})`, res.status, data.details, data.code);
     return data;
 }

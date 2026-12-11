@@ -4,7 +4,7 @@ import { getOrder } from '../../api/orders';
 import OrderDetail from '../../components/OrderTracking';
 import { ContactLinks, Rating, ReviewPanel } from '../../components/Rating';
 import useOrderUpdates from '../../hooks/useOrderUpdates';
-import { formatBHD } from '../../utils/format';
+import { formatBHD, formatUSD } from '../../utils/format';
 
 // Shows the order(s) the server just created, then follows them live as the
 // simulated courier ships and delivers them. Nothing here is computed on the
@@ -27,9 +27,13 @@ export default function OrderConfirmation() {
     const allDone = orders.every((o) => o.status === 'completed');
 
     return (
-        <div>
+        <div className="checkout-page">
             <div className="banner banner-success" role="status">
-                {allDone ? '✓ Delivered: your order is complete (simulated). Rate the seller below.' : '✓ Order placed successfully (simulated)'}
+                {allDone
+                    ? '✓ Delivered: your order is complete (simulated). Rate the seller below.'
+                    : state.order.amount
+                        ? `✓ Payment received: ${formatUSD(state.order.amount.value)} through PayPal`
+                        : '✓ Order placed successfully (simulated)'}
             </div>
 
             <h2 className="page-heading">

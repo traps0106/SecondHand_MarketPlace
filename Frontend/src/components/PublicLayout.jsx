@@ -5,7 +5,7 @@ import PageLoading from './PageLoading';
 import SiteHeader from './SiteHeader';
 
 // Pages for buying: administrators are staff accounts and never buy or sell.
-const SHOPPING_ONLY = ['/cart', '/saved', '/order-confirmation'];
+const SHOPPING_ONLY = ['/cart', '/checkout', '/saved', '/order-confirmation'];
 
 // Header + main landmark for public / buyer-facing pages (browse, details, cart).
 // `requireAuth` pages send guests to sign in and bring them back afterwards.
