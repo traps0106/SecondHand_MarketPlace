@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
-import { isAdmin as hasAdminRole, isSignedIn, signOut } from '../auth';
+import { isAdmin as hasAdminRole, isRootAdmin, isSignedIn, signOut } from '../auth';
 
 export default function DashboardLayout({ isAdmin = false }) {
     const navigate = useNavigate();
@@ -83,6 +83,11 @@ export default function DashboardLayout({ isAdmin = false }) {
                                     <NavLink to="/admin/audit-logs" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                                         Audit logs
                                     </NavLink>
+                                    {isRootAdmin() && (
+                                        <NavLink to="/admin/invites" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                                            Invite administrators
+                                        </NavLink>
+                                    )}
                                     <NavLink to="/admin/security" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                                         Security
                                     </NavLink>

@@ -7,7 +7,7 @@ const TOKEN_KEY = 'pm-token';
 export function getCurrentUser() {
     try {
         const raw = sessionStorage.getItem(KEY);
-        return raw ? JSON.parse(raw) : null; // { id, name, email, role }
+        return raw ? JSON.parse(raw) : null; // { id, name, email, role, isRoot }
     } catch {
         return null;
     }
@@ -16,6 +16,7 @@ export function getCurrentUser() {
 export const getRole = () => getCurrentUser()?.role ?? null;
 export const isSignedIn = () => getCurrentUser() !== null;
 export const isAdmin = () => getRole() === 'admin';
+export const isRootAdmin = () => isAdmin() && getCurrentUser()?.isRoot === true;
 
 export function getToken() {
     try {

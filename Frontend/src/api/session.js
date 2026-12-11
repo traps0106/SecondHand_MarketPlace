@@ -1,9 +1,14 @@
 import { authHeaders } from '../auth';
 import { apiRequest } from './client';
 
-// POST /api/auth/login -> { token, user }
+// POST /api/auth/login -> { token, user }, or for administrators
+// { mfaRequired: true, mfaToken } followed by loginWithCode().
 export const login = (email, password) =>
     apiRequest('/api/auth/login', { method: 'POST', body: { email, password } });
+
+// Second sign-in step for administrators: the 6-digit authenticator code.
+export const loginWithCode = (mfaToken, code) =>
+    apiRequest('/api/auth/login/mfa', { method: 'POST', body: { mfaToken, code } });
 
 // POST /api/auth/register. The account is always created as a normal user.
 export const register = ({ name, email, password, accountType }) =>

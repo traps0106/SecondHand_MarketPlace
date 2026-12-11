@@ -1,9 +1,11 @@
 import bcrypt from "bcryptjs";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import jwt from "jsonwebtoken";
 import {
+    ADMIN_PASSWORD_MIN_LENGTH,
     BCRYPT_ROUNDS,
     JWT_ISSUER,
+    MFA_CHALLENGE_TTL,
     PASSWORD_MAX_LENGTH,
     PASSWORD_MIN_LENGTH,
     getJwtExpiresIn,
@@ -33,14 +35,16 @@ export async function verifyPassword(password, hash) {
     return false;
 }
 
-// The token carries only the user id. Role and status are read from the
-// database on every request, so promotions, demotions and suspensions apply
-// immediately and a token can never grant more than the account has.
-export function signToken(userId) {
-    return jwt.sign({}, getJwtSecret(), {
+// The token carries only the user id and how the user proved who they are
+// ("amr": ["pwd"], or ["pwd", "otp"] after an authenticator code). Role and
+// status are read from the database on every request, so promotions,
+// demotions and suspensions apply immediately and a token can never grant
+// more than the account has.
+export function signToken(userId, { amr = ["pwd"], expiresIn = getJwtExpiresIn() } = {}) {
+    return jwt.sign({ amr }, getJwtSecret(), {
         subject: userId.toString(),
         issuer: JWT_ISSUER,
-        expiresIn: getJwtExpiresIn(),
+        expiresIn,
         algorithm: "HS256",
     });
 }
@@ -54,6 +58,32 @@ export function verifyToken(token) {
     }
 }
 
+// The "password accepted, now enter your code" token. It is signed with a key
+// derived for this purpose only, so it can never be used as a sign-in token
+// (and a sign-in token can never be used here).
+const mfaChallengeKey = () => createHmac("sha256", getJwtSecret()).update("mfa-challenge").digest();
+
+export const signMfaChallenge = (userId) =>
+    jwt.sign({}, mfaChallengeKey(), {
+        subject: userId.toString(),
+        issuer: JWT_ISSUER,
+        audience: "mfa-challenge",
+        expiresIn: MFA_CHALLENGE_TTL,
+        algorithm: "HS256",
+    });
+
+export function verifyMfaChallenge(token) {
+    try {
+        return jwt.verify(token, mfaChallengeKey(), {
+            issuer: JWT_ISSUER,
+            audience: "mfa-challenge",
+            algorithms: ["HS256"],
+        });
+    } catch {
+        return null;
+    }
+}
+
 // Returns an error message, or null when the password is acceptable.
 // Follows current NIST guidance: a minimum length and a generous maximum, and
 // no composition rules. Every character is allowed (printable ASCII, spaces,
@@ -62,5 +92,13 @@ export function validatePassword(password) {
     if (typeof password !== "string" || !password) return "Password is required";
     if ([...password].length < PASSWORD_MIN_LENGTH) return `Use at least ${PASSWORD_MIN_LENGTH} characters`;
     if ([...password].length > PASSWORD_MAX_LENGTH) return `Use at most ${PASSWORD_MAX_LENGTH} characters`;
+    return null;
+}
+
+// Administrator passwords need more length; everything else is the same policy.
+export function validateAdminPassword(password) {
+    const error = validatePassword(password);
+    if (error) return error;
+    if ([...password].length < ADMIN_PASSWORD_MIN_LENGTH) return `Administrator passwords need at least ${ADMIN_PASSWORD_MIN_LENGTH} characters`;
     return null;
 }

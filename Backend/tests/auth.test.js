@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { after, before, describe, test } from "node:test";
-import { promisify } from "node:util";
 import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
 
@@ -12,13 +10,15 @@ dotenv.config({ quiet: true });
 const TEST_DB = `${process.env.DB_NAME || "marketplace"}_test`;
 process.env.DB_NAME = TEST_DB;
 process.env.JWT_SECRET = "test-secret-test-secret-test-secret-123456";
+process.env.MFA_ENCRYPTION_KEY = "0".repeat(64); // test-only key
+process.env.RATE_LIMIT_DISABLED = "true";
 process.env.BCRYPT_ROUNDS = "4"; // fast hashing for tests only
 
 const { default: app } = await import("../app.js");
 const { connectDB, getDB } = await import("../config/db.js");
 const { hashPassword } = await import("../utils/auth.js");
+const { adminLogin, insertAdmin } = await import("./helpers/admin.js");
 
-const run = promisify(execFile);
 const PASSWORD = "correct-horse-battery";
 
 let server;
@@ -62,7 +62,7 @@ before(async () => {
     base = `http://127.0.0.1:${server.address().port}`;
 
     // Legacy-shaped seller (account type stored in `role`, like the existing data)
-    // and an admin created through the same script an operator would run.
+    // and the root administrator (the script itself is tested in admin.test.js).
     const { insertedId } = await getDB().collection("users").insertOne({
         name: "Legacy Seller",
         email: "legacy@example.com",
@@ -73,14 +73,7 @@ before(async () => {
     });
     state.legacyId = insertedId.toString();
 
-    await run("node", ["scripts/createAdmin.js"], {
-        env: {
-            ...process.env,
-            ADMIN_EMAIL: "admin@example.com",
-            ADMIN_PASSWORD: "admin-password-123",
-            ADMIN_NAME: "Admin",
-        },
-    });
+    state.admin = await insertAdmin({ email: "admin@example.com", password: "admin-password-123", isRoot: true });
 });
 
 after(async () => {
@@ -178,7 +171,7 @@ describe("3-4. protected endpoints and 401", () => {
 
 describe("5-6. admin-only endpoints", () => {
     before(async () => {
-        state.adminToken = await login("admin@example.com", "admin-password-123");
+        state.adminToken = await adminLogin(call, "admin@example.com", "admin-password-123", state.admin.secret);
     });
 
     test("admin can list and manage users", async () => {
@@ -193,14 +186,12 @@ describe("5-6. admin-only endpoints", () => {
         assert.equal(patched.body.name, "Bob B.");
     });
 
-    test("admin can promote a legacy seller without losing accountType", async () => {
+    test("no one can be promoted to admin: administrators join by invitation only", async () => {
         const res = await call("PATCH", `/api/admin/users/${state.legacyId}`, { token: state.adminToken, body: { role: "admin" } });
-        assert.equal(res.status, 200);
-        assert.equal(res.body.role, "admin");
-        assert.equal(res.body.accountType, "seller");
-        const back = await call("PATCH", `/api/admin/users/${state.legacyId}`, { token: state.adminToken, body: { role: "user" } });
-        assert.equal(back.body.role, "user");
-        assert.equal(back.body.accountType, "seller");
+        assert.equal(res.status, 400);
+        assert.match(res.body.details.role, /invitation/);
+        const stored = await getDB().collection("users").findOne({ email: "legacy@example.com" });
+        assert.equal(stored.role, "seller"); // unchanged, accountType still readable from the legacy field
     });
 
     test("admin can view and moderate all listings", async () => {
@@ -232,10 +223,11 @@ describe("5-6. admin-only endpoints", () => {
         }
     });
 
-    test("admin cannot demote or delete themselves / the last admin", async () => {
+    test("the root administrator cannot be demoted or deleted, even by itself", async () => {
         const adminId = (await call("GET", "/api/auth/me", { token: state.adminToken })).body.id;
-        assert.equal((await call("PATCH", `/api/admin/users/${adminId}`, { token: state.adminToken, body: { role: "user" } })).status, 400);
+        assert.equal((await call("PATCH", `/api/admin/users/${adminId}`, { token: state.adminToken, body: { role: "user" } })).status, 403);
         assert.equal((await call("DELETE", `/api/admin/users/${adminId}`, { token: state.adminToken })).status, 400);
+        assert.equal((await call("DELETE", "/api/auth/me", { token: state.adminToken, body: { password: "admin-password-123" } })).status, 409);
     });
 });
 

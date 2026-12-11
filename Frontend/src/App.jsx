@@ -8,6 +8,7 @@ import PublicLayout from './components/PublicLayout';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import ForgotPassword from './pages/auth/ForgotPassword';
+import AcceptInvite from './pages/auth/AcceptInvite';
 
 // Public / Buyer Pages
 import Browse from './pages/public/Browse';
@@ -32,6 +33,7 @@ import ListingForm from './pages/account/ListingForm';
 import UserManagement from './pages/admin/UserManagement';
 import ListingModeration from './pages/admin/ListingModeration';
 import AuditLogs from './pages/admin/AuditLogs';
+import AdminInvites from './pages/admin/AdminInvites';
 
 export default function App() {
   return (
@@ -55,6 +57,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/accept-invite" element={<AcceptInvite />} />
 
         {/* User / Seller Portal */}
         <Route path="/account" element={<DashboardLayout isAdmin={false} />}>
@@ -77,6 +80,7 @@ export default function App() {
           <Route path="users" element={<UserManagement />} />
           <Route path="moderation" element={<ListingModeration />} />
           <Route path="audit-logs" element={<AuditLogs />} />
+          <Route path="invites" element={<AdminInvites />} />
           <Route path="security" element={<Security />} />
           <Route path="*" element={<Navigate to="users" replace />} />
         </Route>

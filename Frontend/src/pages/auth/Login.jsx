@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { signIn } from '../../auth';
-import { login } from '../../api/session';
+import { login, loginWithCode } from '../../api/session';
 
 export default function Login() {
     const navigate = useNavigate();
@@ -12,6 +12,45 @@ export default function Login() {
     const [errorMessage, setErrorMessage] = useState('');
 
     const [submitting, setSubmitting] = useState(false);
+    // Administrators get a second step: the code from their authenticator app.
+    const [mfaToken, setMfaToken] = useState('');
+    const [code, setCode] = useState('');
+
+    const finishSignIn = ({ user, token }) => {
+        signIn(user, token);
+        navigate(user.role === 'admin' ? '/admin/users' : '/account/overview');
+    };
+
+    const handleCode = async (e) => {
+        e.preventDefault();
+        const digits = code.replace(/\s/g, '');
+        if (!/^\d{6}$/.test(digits)) {
+            setErrorMessage('Enter the 6-digit code from your authenticator app.');
+            return;
+        }
+        setSubmitting(true);
+        setErrorMessage('');
+        try {
+            finishSignIn(await loginWithCode(mfaToken, digits));
+        } catch (err) {
+            if (err.status === 401 && /timed out/i.test(err.message)) {
+                // The challenge expired: start again from the password.
+                setMfaToken('');
+                setPassword('');
+            }
+            setCode('');
+            setErrorMessage(err.message);
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const backToPassword = () => {
+        setMfaToken('');
+        setCode('');
+        setPassword('');
+        setErrorMessage('');
+    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -20,12 +59,17 @@ export default function Login() {
             return;
         }
 
-        // The server checks the password and returns a JWT plus the account.
+        // The server checks the password and returns a JWT plus the account,
+        // or, for administrators, asks for an authenticator code next.
         setSubmitting(true);
+        setErrorMessage('');
         try {
-            const { user, token } = await login(email.trim(), password);
-            signIn(user, token);
-            navigate(user.role === 'admin' ? '/admin/users' : '/account/overview');
+            const result = await login(email.trim(), password);
+            if (result.mfaRequired) {
+                setMfaToken(result.mfaToken);
+                return;
+            }
+            finishSignIn(result);
         } catch (err) {
             setErrorMessage(err.message);
         } finally {
@@ -49,6 +93,44 @@ export default function Login() {
                 {state?.deleted && (
                     <div className="banner banner-success" role="status">✓ Your account was deleted and you were signed out.</div>
                 )}
+                {mfaToken ? (
+                    <div className="card">
+                        <h2 className="card-title">Two-step verification</h2>
+                        <p className="card-subtitle">
+                            Open your authenticator app and enter the 6-digit code for Parts Market.
+                        </p>
+                        {errorMessage && (
+                            <div className="banner banner-error" role="alert">{errorMessage}</div>
+                        )}
+                        <form onSubmit={handleCode} noValidate>
+                            <div className="form-group">
+                                <label htmlFor="mfa-code">Authentication code</label>
+                                <input
+                                    id="mfa-code"
+                                    className="form-input"
+                                    inputMode="numeric"
+                                    autoComplete="one-time-code"
+                                    pattern="[0-9]*"
+                                    maxLength={7}
+                                    placeholder="123456"
+                                    value={code}
+                                    onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))}
+                                    autoFocus
+                                    style={{ letterSpacing: '0.3em', fontSize: '1.25rem', textAlign: 'center' }}
+                                />
+                            </div>
+                            <button type="submit" className="btn-primary" style={{ width: '100%' }} disabled={submitting}>
+                                {submitting ? 'Verifying…' : 'Verify and sign in'}
+                            </button>
+                        </form>
+                        <p style={{ marginTop: '1rem' }}>
+                            <button type="button" className="text-button" onClick={backToPassword}>← Use a different account</button>
+                        </p>
+                        <p className="field-hint">
+                            Lost access to your authenticator app? Contact the root administrator.
+                        </p>
+                    </div>
+                ) : (
                 <div className="card">
                     <h2 className="card-title">Sign in</h2>
                     <p className="card-subtitle">
@@ -137,6 +219,7 @@ export default function Login() {
                         </button>
                     </form>
                 </div>
+                )}
             </main>
         </div>
     );

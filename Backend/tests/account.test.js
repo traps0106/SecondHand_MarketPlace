@@ -10,6 +10,8 @@ dotenv.config({ quiet: true });
 const TEST_DB = `${process.env.DB_NAME || "marketplace"}_test_account`;
 process.env.DB_NAME = TEST_DB;
 process.env.JWT_SECRET = "test-secret-test-secret-test-secret-123456";
+process.env.MFA_ENCRYPTION_KEY = "0".repeat(64); // test-only key
+process.env.RATE_LIMIT_DISABLED = "true";
 process.env.BCRYPT_ROUNDS = "4";
 process.env.RESET_LINK_IN_RESPONSE = "true";
 

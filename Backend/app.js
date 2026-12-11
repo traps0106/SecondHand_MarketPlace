@@ -1,9 +1,11 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import helmet from "helmet";
 import adminRoutes from "./routes/admin.js";
 import authRoutes from "./routes/auth.js";
 import cartRoutes from "./routes/cart.js";
+import inviteRoutes from "./routes/invites.js";
 import metaRoutes from "./routes/meta.js";
 import orderRoutes from "./routes/orders.js";
 import partRoutes from "./routes/parts.js";
@@ -16,6 +18,18 @@ dotenv.config();
 
 const app = express();
 
+// Behind a hosting provider's proxy or load balancer (Render, Railway, Fly.io,
+// Heroku...), set TRUST_PROXY to the number of proxies in front of the app
+// (usually 1) so req.ip, rate limits and audit logs see the real client IP.
+// Leave it unset when the app is reached directly.
+if (process.env.TRUST_PROXY) {
+    const hops = Number(process.env.TRUST_PROXY);
+    app.set("trust proxy", Number.isInteger(hops) ? hops : process.env.TRUST_PROXY);
+}
+app.disable("x-powered-by");
+
+// Security headers (HSTS, no MIME sniffing, no framing, a strict CSP for API responses).
+app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || "http://localhost:5173" }));
 app.use(express.json({ limit: "100kb" }));
 
@@ -26,6 +40,7 @@ app.get("/", (req, res) => {
 app.use("/api/meta", metaRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/invites", inviteRoutes);
 app.use("/api/session", sessionRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/parts", partRoutes);
