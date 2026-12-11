@@ -984,3 +984,13 @@ a.btn-secondary.btn-block { color: var(--forest); }
 .payment-ok { background: var(--success-bg); color: var(--success-text); }
 .payment-wait { background: #fff8e6; }
 .payment-ref { display: block; font-size: 0.75rem; opacity: 0.8; font-family: ui-monospace, monospace; }
+
+/* ---- Cart, payment and confirmation: one centred column ---- */
+.checkout-page { max-width: 760px; margin: 0 auto; }
+.checkout-page > .delete-actions { justify-content: center; }
+.order-total-card { text-align: center; }
+.order-total-card .paypal-checkout { margin: 1rem auto 0; }
+.order-total-card .paypal-sandbox { text-align: left; }
+.buy-now .paypal-checkout { margin-left: auto; margin-right: auto; }
+.buy-now { text-align: center; }
+.buy-now .paypal-sandbox { text-align: left; }

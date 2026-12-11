@@ -60,7 +60,7 @@ export default function Cart() {
     }
 
     return (
-        <div>
+        <div className="checkout-page">
             <BackButton to="browse" label="Back to browse" />
             <h2 className="page-heading">Shopping cart</h2>
             {error && <div className="banner" role="alert">{error}</div>}
@@ -104,7 +104,7 @@ export default function Cart() {
                         </section>
                     ))}
 
-                    <section className="card" aria-labelledby="cart-total-title">
+                    <section className="card order-total-card" aria-labelledby="cart-total-title">
                         <h3 className="card-title" id="cart-total-title">Order total</h3>
                         <p className="summary-line">{cart.itemCount} {cart.itemCount === 1 ? 'item' : 'items'}</p>
                         <p className="price-large">{formatBHD(cart.total)}</p>

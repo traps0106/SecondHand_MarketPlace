@@ -11,7 +11,7 @@ export default function OrderConfirmation() {
     const orders = state.order.orders ?? [state.order];
 
     return (
-        <div>
+        <div className="checkout-page">
             <div className="banner banner-success" role="status">
                 {state.order.amount
                     ? `✓ Payment received: ${formatUSD(state.order.amount.value)} through PayPal`
