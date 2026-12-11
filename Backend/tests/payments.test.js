@@ -126,6 +126,22 @@ after(async () => {
 });
 
 describe("set-up", () => {
+    test("both rates are public (5% each by default) and can be changed on the server", async () => {
+        const meta = (await call("GET", "/api/meta")).body;
+        assert.equal(meta.serviceFeeRate, 0.05);
+        assert.equal(meta.sellerCommissionRate, 0.05);
+        process.env.SERVICE_FEE_RATE = "0.07";
+        process.env.SELLER_COMMISSION_RATE = "5"; // nonsense values fall back to the default
+        try {
+            const changed = (await call("GET", "/api/meta")).body;
+            assert.equal(changed.serviceFeeRate, 0.07);
+            assert.equal(changed.sellerCommissionRate, 0.05);
+        } finally {
+            delete process.env.SERVICE_FEE_RATE;
+            delete process.env.SELLER_COMMISSION_RATE;
+        }
+    });
+
     test("the public settings expose the client id (never the secret) and the dollar rate", async () => {
         const meta = await call("GET", "/api/meta");
         assert.equal(meta.body.payments.provider, "paypal");
@@ -145,12 +161,21 @@ describe("paying", () => {
     test("checkout holds the stock and creates one PayPal order in US dollars", async () => {
         const res = await buy(s.buyerToken, [{ listingId: s.listing, quantity: 2 }]);
         assert.equal(res.status, 201, JSON.stringify(res.body));
-        assert.equal(res.body.totalBhd, 41);
-        assert.deepEqual(res.body.amount, { currency: "USD", value: "109.04" }); // 41 BHD / 0.376
+        // 41.000 of parts + 5% service fee (2.050) = 43.050 BHD, charged as 43.05 / 0.376 = USD 114.49.
+        assert.equal(res.body.subtotalBhd, 41);
+        assert.equal(res.body.serviceFeeBhd, 2.05);
+        assert.equal(res.body.serviceFeeRate, 0.05);
+        assert.equal(res.body.totalBhd, 43.05);
+        assert.deepEqual(res.body.amount, { currency: "USD", value: "114.49" });
+        assert.equal(res.body.orders[0].totalAmount, 41);
+        assert.equal(res.body.orders[0].serviceFee, 2.05);
+        assert.equal(res.body.orders[0].buyerTotal, 43.05);
+        assert.equal(res.body.orders[0].sellerCommission, undefined); // the buyer never sees the seller's commission
         assert.equal(res.body.orders[0].status, "awaiting_payment");
         assert.equal(await stock(s.listing), 3);
         const created = paypal.calls.find((c) => c.path === "/v2/checkout/orders");
-        assert.equal(created.body.purchase_units[0].amount.value, "109.04");
+        assert.equal(created.body.purchase_units[0].amount.value, "114.49");
+        assert.match(created.body.purchase_units[0].description, /5% service fee/);
         assert.equal(created.body.intent, "CAPTURE");
         s.checkout = res.body;
 
@@ -203,8 +228,13 @@ describe("paying", () => {
         assert.equal(again.status, 200);
         assert.equal(paypal.calls.length, before); // answered from our records, PayPal not called again
 
+        // The seller sees the sale, the 5% commission and what they earn.
         const sold = await call("GET", "/api/orders/sold", { token: s.sellerToken });
         assert.equal(sold.body.items.length, 1);
+        assert.equal(sold.body.items[0].totalAmount, 41);
+        assert.equal(sold.body.items[0].sellerCommission, 2.05);
+        assert.equal(sold.body.items[0].sellerCommissionRate, 0.05);
+        assert.equal(sold.body.items[0].sellerEarnings, 38.95);
         s.paidOrder = order;
     });
 
@@ -220,7 +250,10 @@ describe("paying", () => {
         const res = await buy(s.buyerToken, [{ listingId: s.listing, quantity: 1 }, { listingId: s.listing2, quantity: 1 }]);
         assert.equal(res.status, 201);
         assert.equal(res.body.orders.length, 2);
-        assert.equal(res.body.totalBhd, 24.5);
+        // 20.500 + 4.000 of parts; 5% fees 1.025 + 0.200, one per seller order.
+        assert.equal(res.body.subtotalBhd, 24.5);
+        assert.equal(res.body.serviceFeeBhd, 1.225);
+        assert.equal(res.body.totalBhd, 25.725);
         const shares = res.body.orders.map((o) => Number(o.payment.amountUsd));
         assert.equal(Math.round(shares.reduce((a, b) => a + b, 0) * 100), Math.round(Number(res.body.amount.value) * 100));
         await call("POST", `/api/checkout/${res.body.checkoutId}/cancel`, { token: s.buyerToken });
@@ -298,7 +331,7 @@ describe("refunds", () => {
         assert.equal(res.body.payment.status, "refunded");
         assert.ok(res.body.payment.refundId);
         const refund = paypal.calls.filter((c) => c.path.endsWith("/refund")).at(-1);
-        assert.deepEqual(refund.body.amount, { currency_code: "USD", value: "109.04" });
+        assert.deepEqual(refund.body.amount, { currency_code: "USD", value: "114.49" }); // items and service fee
         assert.equal(refund.requestId, `refund-${s.paidOrder.id}`);
         assert.equal(await stock(s.listing), startStock + 2);
     });
