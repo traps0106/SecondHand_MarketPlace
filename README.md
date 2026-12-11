@@ -99,8 +99,10 @@ through the website.
 5. **Edit** a listing: changing details sends it back to review; changing only the stock does not.
 6. **Inventory**: update stock for several listings at once.
 7. As a normal user, open an admin URL such as `/admin/users` to see **Access denied**.
-8. As an admin, open **User management** (`/admin/users`): search and filter accounts, suspend or reactivate them,
-   and (root only) remove an administrator, after which the same email can be invited again.
+8. As an admin: the **Dashboard** shows live counts and charts; **Listing moderation** approves or rejects listings
+   (a rejection needs a reason, which the seller sees in My listings); **User management** suspends or deletes buyer
+   and seller accounts; **Administrators** (root) invites, suspends and removes staff. Administrators can browse the
+   marketplace but can't buy, sell or save items, and their `/account` pages open the admin portal instead.
 
 ### Page map
 | Area | Routes |
@@ -108,7 +110,7 @@ through the website.
 | Public | `/browse`, `/parts/:id`, `/cart`, `/order-confirmation` (needs sign-in), `/access-denied` |
 | Auth | `/login`, `/register`, `/forgot-password`, `/accept-invite` (from an invitation email) |
 | Account | `/account/overview`, `/listings`, `/listings/new`, `/listings/:id/edit`, `/inventory`, `/sold-items`, `/order-history`, `/personal-details`, `/security` |
-| Admin | `/admin/users`, `/admin/moderation`, `/admin/audit-logs`, `/admin/invites` (root only), `/admin/security` |
+| Admin | `/admin/dashboard`, `/admin/users` (buyers and sellers), `/admin/moderation`, `/admin/administrators`, `/admin/audit-logs`, `/admin/account` |
 
 ## API
 
@@ -126,14 +128,15 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 | POST | `/api/auth/forgot-password` | `{ email }` — same answer whether or not the account exists; sends a single-use, 30-minute link |
 | POST | `/api/auth/reset-password` | `{ token, password }` |
 | GET | `/api/session` | Current account (same as `/api/auth/me`) |
-| GET | `/api/admin/users`, `/api/admin/users/:id` | **Admin only.** View users |
+| GET | `/api/admin/stats?days=7\|30\|90` | **Admin only.** Dashboard counts and daily series |
+| GET | `/api/admin/users?role=user\|admin`, `/api/admin/users/:id` | **Admin only.** Marketplace accounts or staff (with authenticator status and who invited them) |
 | PATCH / DELETE | `/api/admin/users/:id` | **Admin only.** Change `name`, `accountType`, `status`, `password`, demote (`role: "user"`); delete the account with its listings, cart and saved items. Optional `reason` goes to the audit log. Other admins: root only. Root: never |
 | GET / POST | `/api/admin/invites` | **Root only.** List invitations / invite `{ email }` |
 | POST / DELETE | `/api/admin/invites/:id/resend`, `/api/admin/invites/:id` | **Root only.** New link / revoke |
 | GET | `/api/admin/audit-logs?action=&page=&limit=` | **Admin only.** Audit trail (read-only) |
 | POST | `/api/invites/lookup`, `/enroll`, `/accept` | Public, behind an invitation link: invited email / authenticator QR code / create the account `{ token, name, password, code }` |
-| GET | `/api/admin/listings?status=` | **Admin only.** All listings |
-| PATCH / DELETE | `/api/admin/listings/:id` | **Admin only.** Edit, moderate (`status`) or delete any listing |
+| GET | `/api/admin/listings?status=`, `/api/admin/listings/pending-count` | **Admin only.** All listings with their seller / number waiting for review |
+| PATCH / DELETE | `/api/admin/listings/:id` | **Admin only.** Edit, moderate (`status`; `rejected` needs a `reason` the seller sees as `moderationNote`) or delete any listing |
 | GET | `/api/parts` | Active listings for Browse |
 | GET | `/api/parts/:id` | One active listing |
 | GET/POST/PATCH/DELETE | `/api/cart`, `/api/cart/items/:listingId` | The signed-in account's cart |
@@ -149,7 +152,8 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 
 Seller endpoints require a valid JWT (`401` otherwise). `PATCH`/`DELETE` on a listing owned by someone else
 return `403`; reading another seller's listing returns `404`. Non-admins get `403` on `/api/admin/*`, and an admin
-token that did not pass the code step gets `401`.
+token that did not pass the code step gets `401`. Administrator accounts get `403` (`ADMIN_NOT_ALLOWED`) on cart, orders,
+saved items and seller listings: staff accounts never buy or sell.
 
 ### Listing photos
 `POST` and `PATCH` on `/api/seller/listings` accept JSON, or `multipart/form-data` with the same fields plus one
