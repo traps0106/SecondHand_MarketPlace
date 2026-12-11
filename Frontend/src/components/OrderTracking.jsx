@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import PaymentLine from './PaymentLine';
+import OrderMoney from './OrderMoney';
 import { formatBHD, formatDateTime, orderNumber, orderStatusLabel } from '../utils/format';
 
 // Status steps shown in the tracking line, in order. A cancelled order shows its own history instead.
@@ -42,7 +43,7 @@ export default function OrderDetail({ order, counterpart, children }) {
                 </p>
             ))}
             <p className="order-summary-details">
-                {counterpart} · Placed {formatDateTime(order.createdAt)} · Total {formatBHD(order.totalAmount)}
+                {counterpart} · Placed {formatDateTime(order.createdAt)}
             </p>
 
             <ol className="timeline" aria-label="Order tracking">
@@ -56,6 +57,7 @@ export default function OrderDetail({ order, counterpart, children }) {
 
             {order.nextStep && <NextStep step={order.nextStep} />}
             {order.status === 'completed' && <p className="next-step next-step-done">✓ Delivered. This order is complete.</p>}
+            <OrderMoney order={order} />
             <PaymentLine payment={order.payment} />
             <p className="order-summary-note">Delivery is simulated.</p>
             {children}

@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createListing, getMyListing, updateListing } from '../../api/seller';
 import useMeta from '../../hooks/useMeta';
-import { formatAmount } from '../../utils/format';
+import { formatAmount, formatBHD } from '../../utils/format';
 import BackButton from '../../components/BackButton';
+import { percent, sellerReceives } from '../../utils/fees';
 
 const EMPTY = {
     name: '', category: '', make: '', model: '', year: '',
@@ -219,7 +220,9 @@ export default function ListingForm({ mode = 'create' }) {
                         </select>)}
                     {field('price', `Price (${meta.currency.code})`,
                         <input type="text" inputMode="decimal" placeholder="0.000" {...props('price', { hint: true })} />,
-                        { hint: `Up to ${meta.currency.decimals} decimal places` })}
+                        { hint: Number(values.price) > 0 && meta.sellerCommissionRate
+                            ? `Up to ${meta.currency.decimals} decimal places · you receive ${formatBHD(sellerReceives(Number(values.price), meta.sellerCommissionRate))} per item after Parts Market's ${percent(meta.sellerCommissionRate)} commission`
+                            : `Up to ${meta.currency.decimals} decimal places · Parts Market keeps a ${percent(meta.sellerCommissionRate ?? 0)} commission on each sale` })}
                     {field('quantity', 'Stock quantity',
                         <input type="text" inputMode="numeric" placeholder="1" {...props('quantity', { hint: true })} />,
                         { hint: 'Whole number, 0 or more' })}
