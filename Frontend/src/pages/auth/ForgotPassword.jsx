@@ -59,7 +59,7 @@ export default function ForgotPassword() {
         setBusy(true);
         try {
             await resetPassword(token, newPassword);
-            navigate('/login', { state: { passwordReset: true } });
+            navigate('/login', { state: { passwordReset: true }, replace: true });
         } catch (err) {
             setErrors({ password: err.details?.password, form: err.details?.password ? undefined : err.message });
         } finally {

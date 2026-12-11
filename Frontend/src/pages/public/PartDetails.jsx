@@ -39,7 +39,7 @@ export default function PartDetails() {
         setOrdering(true);
         try {
             const order = await createOrder([{ listingId: part.id, quantity: qty }]);
-            navigate('/order-confirmation', { state: { order } });
+            navigate('/order-confirmation', { state: { order }, replace: true });
         } catch (e) {
             setCartMsg({ ok: false, text: e.message });
             getPart(id).then((p) => p && setPart(p)).catch(() => {}); // refresh stock

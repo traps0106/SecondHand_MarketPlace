@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import DashboardLayout from './components/DashboardLayout';
 import PublicLayout from './components/PublicLayout';
+import { ConfirmProvider } from './components/ConfirmDialog';
+import { GuestOnly, ScrollToTop } from './components/RouteHelpers';
 
 // Auth Pages
 import Login from './pages/auth/Login';
@@ -40,6 +42,8 @@ import AdminAccount from './pages/admin/AdminAccount';
 export default function App() {
   return (
     <BrowserRouter>
+      <ConfirmProvider>
+      <ScrollToTop />
       <Routes>
         {/* Public / Buyer Routes */}
         <Route path="/" element={<Navigate to="/browse" replace />} />
@@ -51,14 +55,18 @@ export default function App() {
         </Route>
         <Route element={<PublicLayout requireAuth />}>
           <Route path="/cart" element={<Cart />} />
-          <Route path="/wishlist" element={<Wishlist />} />
           <Route path="/order-confirmation" element={<OrderConfirmation />} />
         </Route>
 
-        {/* Auth Routes */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
+        {/* Saved items now live in the account area */}
+        <Route path="/wishlist" element={<Navigate to="/account/saved" replace />} />
+
+        {/* Auth Routes (signed-in users are sent to their home page) */}
+        <Route element={<GuestOnly />}>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+        </Route>
         <Route path="/accept-invite" element={<AcceptInvite />} />
 
         {/* User / Seller Portal */}
@@ -71,6 +79,7 @@ export default function App() {
           <Route path="inventory" element={<Inventory />} />
           <Route path="sold-items" element={<SoldItems />} />
           <Route path="order-history" element={<OrderHistory />} />
+          <Route path="saved" element={<Wishlist />} />
           <Route path="personal-details" element={<PersonalDetails />} />
           <Route path="security" element={<Security />} />
           <Route path="*" element={<Navigate to="overview" replace />} />
@@ -92,6 +101,7 @@ export default function App() {
         </Route>
 
       </Routes>
+      </ConfirmProvider>
     </BrowserRouter>
   );
 }

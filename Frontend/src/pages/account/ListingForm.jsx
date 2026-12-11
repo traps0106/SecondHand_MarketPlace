@@ -119,10 +119,10 @@ export default function ListingForm({ mode = 'create' }) {
                     Object.entries(payload).filter(([field]) => values[field] !== original[field]),
                 );
                 if (Object.keys(changes).length || image) await updateListing(id, changes, image);
-                navigate('/account/listings', { state: { result: 'updated' } });
+                navigate('/account/listings', { state: { result: 'updated' }, replace: true });
             } else {
                 await createListing(payload, image);
-                navigate('/account/listings', { state: { result: 'created' } });
+                navigate('/account/listings', { state: { result: 'created' }, replace: true });
             }
         } catch (err) {
             setErrors(err.details ?? {});
