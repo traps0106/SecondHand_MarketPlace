@@ -1047,3 +1047,8 @@ a.btn-secondary.btn-block { color: var(--forest); }
 .order-money { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 1rem; max-width: 340px; margin: 0.5rem 0 0.75rem; font-size: 0.875rem; }
 .order-money dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .order-money .order-money-total { font-weight: 800; color: var(--forest); border-top: 1px solid var(--border); padding-top: 0.25rem; }
+
+/* Revenue and seller earnings */
+.table-scroll { overflow-x: auto; }
+.data-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.revenue-split { max-width: none; }

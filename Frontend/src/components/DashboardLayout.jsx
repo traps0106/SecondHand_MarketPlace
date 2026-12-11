@@ -19,6 +19,7 @@ function AdminNav({ pending }) {
     return (
         <>
             <NavLink to="/admin/dashboard" className={navClass}>Dashboard</NavLink>
+            <NavLink to="/admin/revenue" className={navClass}>Revenue</NavLink>
             <NavLink to="/admin/users" className={navClass}>User management</NavLink>
             <NavLink to="/admin/moderation" className={navClass}>
                 Listing moderation
