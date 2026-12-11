@@ -9,9 +9,9 @@ import { deleteAnyListing, findAllListings, updateAnyListing } from "../reposito
 import {
     clearMfa,
     countActiveAdmins,
-    deleteUser,
+    deleteAccount,
     findUserById,
-    listUsers,
+    listUsersForAdmin,
     toPublicUser,
     updateUser,
 } from "../repositories/users.js";
@@ -38,9 +38,21 @@ router.param("id", (req, res, next, id) => {
 // ---- Users ----
 
 router.get("/users", async (req, res) => {
-    const items = (await listUsers()).map(toPublicUser);
+    const items = await listUsersForAdmin();
     res.json({ items, total: items.length });
 });
+
+// Optional note explaining a suspension, removal or deletion. It is kept only
+// in the audit log, not on the account.
+const REASON_MAX = 200;
+function readReason(raw, errors) {
+    if (raw === undefined || raw === null || raw === "") return null;
+    if (typeof raw !== "string" || raw.trim().length > REASON_MAX) {
+        errors.reason = `Reason must be text of at most ${REASON_MAX} characters`;
+        return null;
+    }
+    return raw.trim() || null;
+}
 
 router.get("/users/:id", async (req, res) => {
     const user = await findUserById(req.targetId);
@@ -85,6 +97,7 @@ router.patch("/users/:id", async (req, res) => {
         if (oneOf(USER_STATUS)(body.status)) changes.status = body.status;
         else errors.status = `Must be one of: ${Object.values(USER_STATUS).join(", ")}`;
     }
+    const reason = readReason(body.reason, errors);
     if (body.password !== undefined) {
         const passwordError = validatePassword(body.password);
         if (passwordError) errors.password = passwordError;
@@ -124,13 +137,20 @@ router.patch("/users/:id", async (req, res) => {
             fields: Object.keys(changes).map((k) => (k === "passwordHash" ? "password" : k)),
             ...(changes.role && { role: { from: toPublicUser(target).role, to: changes.role } }),
             ...(changes.status && { status: { from: toPublicUser(target).status, to: changes.status } }),
+            ...(reason && { reason }),
         },
         req,
     });
     res.json(updated);
 });
 
+// DELETE /api/admin/users/:id  { reason? }
+// Removes the account with its listings, cart and saved items (orders are kept
+// for the other party). The email can then register or be invited again.
 router.delete("/users/:id", async (req, res) => {
+    const errors = {};
+    const reason = readReason(req.body?.reason, errors);
+    if (errors.reason) return res.status(400).json({ error: "Some fields are invalid", details: errors });
     if (req.targetId.equals(req.user._id)) {
         return res.status(400).json({ error: "You cannot delete your own account" });
     }
@@ -141,12 +161,12 @@ router.delete("/users/:id", async (req, res) => {
     if (toPublicUser(target).role === ROLES.ADMIN && (await countActiveAdmins()) <= 1) {
         return res.status(400).json({ error: "At least one active admin must remain" });
     }
-    await deleteUser(req.targetId);
+    await deleteAccount(req.targetId);
     recordAudit({
         action: AUDIT_ACTIONS.USER_DELETED,
         actor: req.user,
         target: { type: "user", id: req.targetId.toString(), label: target.email },
-        details: { role: toPublicUser(target).role },
+        details: { role: toPublicUser(target).role, ...(reason && { reason }) },
         req,
     });
     res.status(204).end();

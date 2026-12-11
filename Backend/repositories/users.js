@@ -61,6 +61,20 @@ export const findUserById = (_id) => users().findOne({ _id }, { projection: PUBL
 export const listUsers = () =>
     users().find({}, { projection: PUBLIC_FIELDS }).sort({ createdAt: -1 }).toArray();
 
+// What the admin portal shows about an account: the public fields plus, for
+// administrators, whether an authenticator app is set up (never the secret).
+export function toAdminView(doc) {
+    const user = toPublicUser(doc);
+    return user.role === ROLES.ADMIN ? { ...user, authenticator: Boolean(doc.mfa?.enrolledAt) } : user;
+}
+
+export const listUsersForAdmin = () =>
+    users()
+        .find({}, { projection: { ...PUBLIC_FIELDS, "mfa.enrolledAt": 1 } })
+        .sort({ createdAt: -1 })
+        .toArray()
+        .then((docs) => docs.map(toAdminView));
+
 export const countActiveAdmins = () =>
     users().countDocuments({ role: ROLES.ADMIN, status: { $ne: USER_STATUS.SUSPENDED } });
 
