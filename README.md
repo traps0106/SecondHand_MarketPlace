@@ -56,7 +56,6 @@ If the root administrator loses their phone, replace the authenticator with
 
 Run the API tests (`npm test`, in `Backend/`): they use a throw-away `<DB_NAME>_test` database and drop it afterwards.
 The database must be a replica set (Atlas is), because accepting an invitation uses a transaction.
-Run the API tests (`npm test`, in `Backend/`): they use a throw-away `<DB_NAME>_test` database and drop it afterwards.
 
 ### 2. Frontend
 In a second terminal:
@@ -102,7 +101,8 @@ through the website.
    shows **Sold** and is final: it can't be edited or restocked (the API answers `409 LISTING_SOLD`). If the buyer
    cancels, the stock comes back and the listing is on sale again.
 7. As a normal user, open an admin URL such as `/admin/users` to see **Access denied**.
-8. As an admin: the **Dashboard** shows live counts and charts; **Listing moderation** approves or rejects listings
+8. As an admin: the **Dashboard** shows live counts and charts; **Revenue** shows what the marketplace earns from
+   buyer fees and seller commissions; **Listing moderation** approves or rejects listings
    (a rejection needs a reason, which the seller sees in My listings); **User management** suspends or deletes buyer
    and seller accounts; **Administrators** (root) invites, suspends and removes staff. Administrators can browse the
    marketplace but can't buy, sell or save items, and their `/account` pages open the admin portal instead.
@@ -113,7 +113,7 @@ through the website.
 | Public | `/browse` (filters are kept in the URL), `/parts/:id`, `/cart`, `/checkout` (order summary and payment; `?part=<id>&qty=<n>` for Buy now), `/saved` (saved items) and `/order-confirmation` (need sign-in), `/access-denied` |
 | Auth | `/login`, `/register`, `/forgot-password`, `/accept-invite` (from an invitation email) |
 | Account | `/account/overview`, `/listings`, `/listings/new`, `/listings/:id/edit`, `/inventory`, `/sold-items`, `/order-history`, `/personal-details`, `/security` |
-| Admin | `/admin/dashboard`, `/admin/users` (buyers and sellers), `/admin/moderation`, `/admin/administrators`, `/admin/audit-logs`, `/admin/account` |
+| Admin | `/admin/dashboard`, `/admin/revenue`, `/admin/users` (buyers and sellers), `/admin/moderation`, `/admin/administrators`, `/admin/audit-logs`, `/admin/account` |
 
 ## API
 
@@ -132,6 +132,7 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 | POST | `/api/auth/reset-password` | `{ token, password }` |
 | GET | `/api/session` | Current account (same as `/api/auth/me`) |
 | GET | `/api/admin/stats?days=7\|30\|90` | **Admin only.** Dashboard counts and daily series |
+| GET | `/api/admin/revenue?days=7\|30\|90` | **Admin only.** Marketplace earnings: buyer fees and seller commissions, settled vs in progress, refunds, per day, top sellers and every sale with its split |
 | GET | `/api/admin/users?role=user\|admin`, `/api/admin/users/:id` | **Admin only.** Marketplace accounts or staff (with authenticator status and who invited them) |
 | PATCH / DELETE | `/api/admin/users/:id` | **Admin only.** Change `name`, `accountType`, `status`, `password`, demote (`role: "user"`); delete the account with its listings, cart and saved items. Optional `reason` goes to the audit log. Other admins: root only. Root: never |
 | GET / POST | `/api/admin/invites` | **Root only.** List invitations / invite `{ email }` |
@@ -153,8 +154,8 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 | GET / PATCH | `/api/orders/:id`, `/api/orders/:id/status` | Buyer or seller only. `shipped`, `completed`, `cancelled` (cancelling restores stock) |
 | GET | `/api/seller/listings?search=&status=` | The caller's listings |
 | GET | `/api/seller/listings/:id` | One of the caller's listings |
-| POST | `/api/seller/listings` | Create a listing (starts `pending`) |
-| PATCH | `/api/seller/listings/:id` | Update fields and/or replace the photo; anything but `quantity` re-submits for review |
+| POST | `/api/seller/listings` | Create a listing (starts `pending`; stock 1 or more) |
+| PATCH | `/api/seller/listings/:id` | Update fields and/or replace the photo; anything but `quantity` re-submits for review. A sold listing (every unit bought) can't be changed: `409 LISTING_SOLD` |
 | DELETE | `/api/seller/listings/:id` | Delete a listing and remove it from carts |
 
 Seller endpoints require a valid JWT (`401` otherwise). `PATCH`/`DELETE` on a listing owned by someone else
@@ -252,9 +253,10 @@ old image from ImgBB.
 Backend/
   config/         db connection, reference data (categories, statuses, limits)
   middleware/     currentUser (JWT -> req.user), authorize (roles, root, listing ownership), rate limits
-  repositories/   MongoDB data access (users, listings, orders, admin invites, audit logs...)
-  services/       external services (ImgBB image upload)
-  routes/         Express routers: meta, auth, admin, admin invites, invites, session, parts, cart, seller listings
+  repositories/   MongoDB data access (users, listings, orders, reviews, revenue, admin invites, audit logs...)
+  services/       external services (ImgBB image upload, PayPal payments)
+  routes/         Express routers: meta, auth, admin, admin invites, invites, session, parts, cart, wishlist,
+                  checkout, orders, sellers, seller listings
   scripts/        create-root-admin
   tests/          API integration tests
   validators/     request validation
@@ -263,11 +265,11 @@ Backend/
 Frontend/
   src/
     api/          API client and one module per resource (pages never call fetch directly)
-    hooks/        useMeta (reference data)
-    components/   shared layouts (DashboardLayout, PublicLayout)
+    hooks/        useMeta (reference data), useOrderUpdates, useAutoRefresh, useConfirm
+    components/   shared layouts (DashboardLayout, PublicLayout), charts, PayPal checkout, order and listing widgets
     data/         sample parts data (kept for reference; pages load data from the API)
     pages/        auth/, account/, admin/, public/
-    utils/        formatting helpers
+    utils/        formatting and fee helpers
     auth.js       client-side session helper
 ```
 
