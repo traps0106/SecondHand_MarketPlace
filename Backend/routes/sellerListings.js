@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { LISTING_STATUS } from "../config/referenceData.js";
-import { requireListingOwnerOrAdmin } from "../middleware/authorize.js";
+import { forbidAdmins, requireListingOwnerOrAdmin } from "../middleware/authorize.js";
 import { requireUser } from "../middleware/currentUser.js";
 import { listingImage } from "../middleware/listingImage.js";
 import {
@@ -17,7 +17,7 @@ import { validateListing } from "../validators/listing.js";
 // Seller-facing CRUD for the caller's own listings: /api/seller/listings
 const router = Router();
 
-router.use(requireUser);
+router.use(requireUser, forbidAdmins);
 
 const STATUSES = new Set(Object.values(LISTING_STATUS));
 const MAX_SEARCH_LENGTH = 100;

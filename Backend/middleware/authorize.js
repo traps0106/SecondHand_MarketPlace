@@ -34,6 +34,19 @@ export function requireAdmin(req, res, next) {
     next();
 }
 
+// Use after requireUser on buying and selling routes. Administrator accounts
+// are staff accounts: they can browse the marketplace but never buy, sell or
+// save items, so their privileges and a shopping account never mix.
+export function forbidAdmins(req, res, next) {
+    if (req.user?.role === ROLES.ADMIN) {
+        return res.status(403).json({
+            error: "Administrator accounts can't buy or sell. Use a separate marketplace account.",
+            code: "ADMIN_NOT_ALLOWED",
+        });
+    }
+    next();
+}
+
 // Use after requireAdmin. Only the root administrator passes.
 export function requireRoot(req, res, next) {
     if (!req.user?.isRoot) return res.status(403).json({ error: "Only the root administrator can do this" });

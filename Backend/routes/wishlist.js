@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { forbidAdmins } from "../middleware/authorize.js";
 import { requireUser } from "../middleware/currentUser.js";
 import { addToWishlist, getWishlist, getWishlistIds, removeFromWishlist } from "../repositories/wishlist.js";
 import { findPartById, toObjectId } from "../utils/listings.js";
@@ -6,7 +7,7 @@ import { findPartById, toObjectId } from "../utils/listings.js";
 // /api/wishlist: the signed-in buyer's saved items.
 const router = Router();
 
-router.use(requireUser);
+router.use(requireUser, forbidAdmins);
 
 router.param("listingId", (req, res, next, id) => {
     req.listingId = toObjectId(id);

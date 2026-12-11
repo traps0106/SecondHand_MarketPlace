@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { forbidAdmins } from "../middleware/authorize.js";
 import { requireUser } from "../middleware/currentUser.js";
 import {
     ORDER_STATUS,
@@ -14,7 +15,7 @@ import { toObjectId } from "../utils/listings.js";
 // /api/orders: buying parts and the signed-in buyer's order history.
 const router = Router();
 
-router.use(requireUser);
+router.use(requireUser, forbidAdmins);
 
 const MAX_LINES = 20;
 const MAX_QUANTITY = 100;

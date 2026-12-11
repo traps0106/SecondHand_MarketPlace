@@ -1,12 +1,13 @@
 import { Router } from "express";
 import { getDB } from "../config/db.js";
+import { forbidAdmins } from "../middleware/authorize.js";
 import { requireUser } from "../middleware/currentUser.js";
 import { findParts, findPartById, toObjectId } from "../utils/listings.js";
 
 const router = Router();
 
 // The cart belongs to the signed-in account (JWT); routes only use req.userId.
-router.use(requireUser, (req, res, next) => {
+router.use(requireUser, forbidAdmins, (req, res, next) => {
     req.userId = req.user.id;
     next();
 });
