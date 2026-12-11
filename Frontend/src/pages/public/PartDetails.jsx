@@ -4,11 +4,9 @@ import { formatBHD, formatDate, yearRange } from '../../utils/format';
 import { getPart } from '../../api/parts';
 import { getCurrentUser, isAdmin, isSignedIn } from '../../auth';
 import { addToCart } from '../../api/cart';
-import { placeOrder as createOrder } from '../../api/orders';
 import SaveButton from '../../components/SaveButton';
 import NotFound from './NotFound';
 import BackButton from '../../components/BackButton';
-import PayPalCheckout from '../../components/PayPalCheckout';
 import useMeta from '../../hooks/useMeta';
 
 export default function PartDetails() {
@@ -18,8 +16,6 @@ export default function PartDetails() {
     const [loadError, setLoadError] = useState('');
     const [qty, setQty] = useState(1);
     const [cartMsg, setCartMsg] = useState(null);
-    const [ordering, setOrdering] = useState(false);
-    const [buying, setBuying] = useState(false); // PayPal buttons shown for "Buy now"
     const { meta } = useMeta();
     const payments = meta?.payments ?? null;
 
@@ -40,18 +36,6 @@ export default function PartDetails() {
     const isOwn = part.sellerId === getCurrentUser()?.id; // sellers cannot buy their own parts
     const clamp = (n) => Math.min(Math.max(Number.isNaN(n) ? 1 : n, 1), Math.max(max, 1));
 
-    // Buy now: the server checks stock, takes it and creates the order in one transaction.
-    const placeOrder = async () => {
-        setOrdering(true);
-        try {
-            const order = await createOrder([{ listingId: part.id, quantity: qty }]);
-            navigate('/order-confirmation', { state: { order }, replace: true });
-        } catch (e) {
-            setCartMsg({ ok: false, text: e.message });
-            getPart(id).then((p) => p && setPart(p)).catch(() => {}); // refresh stock
-            setOrdering(false);
-        }
-    };
 
     const addToCartClick = async () => {
         try {
@@ -135,29 +119,15 @@ export default function PartDetails() {
                     <div className="delete-actions">
                         <button type="button" className="btn-secondary" onClick={addToCartClick} disabled={outOfStock || isOwn}>Add to cart</button>
                         {isSignedIn() ? (
-                            payments ? (
-                                <button type="button" className="btn-primary" onClick={() => setBuying(true)} disabled={outOfStock || isOwn || buying}>Buy now</button>
-                            ) : (
-                                <button type="button" className="btn-primary" onClick={placeOrder} disabled={outOfStock || ordering || isOwn}>{ordering ? 'Placing order…' : 'Place order'}</button>
-                            )
+                            // Buy now: straight to checkout with just this part.
+                            <button type="button" className="btn-primary" disabled={outOfStock || isOwn}
+                                onClick={() => navigate(`/checkout?part=${encodeURIComponent(part.id)}&qty=${qty}`)}>Buy now</button>
                         ) : (
                             <Link to="/login" className="btn-primary btn-link">Log in to order</Link>
                         )}
                         <SaveButton partId={part.id} name={part.name} />
                     </div>
 
-                    {payments && buying && !outOfStock && !isOwn && (
-                        <section className="card buy-now" aria-label="Pay with PayPal">
-                            <h3 className="card-title">Pay for {qty} × {part.name}</h3>
-                            <PayPalCheckout payments={payments} totalBhd={Math.round(part.price * qty * 1000) / 1000}
-                                items={[{ listingId: part.id, quantity: qty }]}
-                                onPaid={(result) => navigate('/order-confirmation', {
-                                    state: { order: { orders: result.orders, grandTotal: result.totalBhd, amount: result.amount } },
-                                    replace: true,
-                                })} />
-                            <button type="button" className="btn-secondary" onClick={() => setBuying(false)}>Not now</button>
-                        </section>
-                    )}
 
                     </>
                     )}

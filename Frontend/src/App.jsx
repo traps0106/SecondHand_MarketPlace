@@ -15,6 +15,7 @@ import AcceptInvite from './pages/auth/AcceptInvite';
 // Public / Buyer Pages
 import Browse from './pages/public/Browse';
 import Cart from './pages/public/Cart';
+import Checkout from './pages/public/Checkout';
 import PartDetails from './pages/public/PartDetails';
 import OrderConfirmation from './pages/public/OrderConfirmation';
 import Wishlist from './pages/public/Wishlist';
@@ -55,6 +56,7 @@ export default function App() {
         </Route>
         <Route element={<PublicLayout requireAuth />}>
           <Route path="/cart" element={<Cart />} />
+          <Route path="/checkout" element={<Checkout />} />
           <Route path="/order-confirmation" element={<OrderConfirmation />} />
           <Route path="/saved" element={<Wishlist />} />
         </Route>
