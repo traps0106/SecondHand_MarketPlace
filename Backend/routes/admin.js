@@ -2,9 +2,12 @@ import { Router } from "express";
 import { ACCOUNT_TYPES, ROLES, USER_STATUS } from "../config/auth.js";
 import { LISTING_STATUS } from "../config/referenceData.js";
 import { requireUser } from "../middleware/currentUser.js";
-import { requireAdmin } from "../middleware/authorize.js";
+import { requireAdmin, requireRoot } from "../middleware/authorize.js";
+import { AUDIT_ACTIONS, listAuditActions, listAuditLogs, recordAudit } from "../repositories/auditLogs.js";
+import adminInviteRoutes from "./adminInvites.js";
 import { deleteAnyListing, findAllListings, updateAnyListing } from "../repositories/adminListings.js";
 import {
+    clearMfa,
     countActiveAdmins,
     deleteUser,
     findUserById,
@@ -20,6 +23,9 @@ import { LISTING_FIELDS, validateListing } from "../validators/listing.js";
 const router = Router();
 
 router.use(requireUser, requireAdmin);
+
+// Inviting administrators is reserved for the root administrator.
+router.use("/invites", requireRoot, adminInviteRoutes);
 
 const oneOf = (values) => (raw) => Object.values(values).includes(raw);
 
@@ -42,8 +48,20 @@ router.get("/users/:id", async (req, res) => {
     res.json(toPublicUser(user));
 });
 
+// Who may change whom:
+//  - nobody changes the root administrator here (the root-admin script is the only way);
+//  - only the root administrator changes or deletes other administrators;
+//  - any administrator manages normal users.
+function guardTarget(req, target) {
+    const t = toPublicUser(target);
+    if (t.isRoot) return "The root administrator account cannot be changed here";
+    if (t.role === ROLES.ADMIN && !req.user.isRoot) return "Only the root administrator can change other administrators";
+    return null;
+}
+
 // PATCH /api/admin/users/:id  { name?, role?, accountType?, status?, password? }
-// The only way to change a role. An admin cannot demote or suspend themselves.
+// role can only be lowered to "user": new administrators join through an
+// invitation (POST /api/admin/invites), never by promotion.
 router.patch("/users/:id", async (req, res) => {
     const body = req.body ?? {};
     const changes = {};
@@ -55,8 +73,9 @@ router.patch("/users/:id", async (req, res) => {
         } else errors.name = "Name must be 1-100 characters";
     }
     if (body.role !== undefined) {
-        if (oneOf(ROLES)(body.role)) changes.role = body.role;
-        else errors.role = `Must be one of: ${Object.values(ROLES).join(", ")}`;
+        if (body.role === ROLES.USER) changes.role = ROLES.USER;
+        else if (body.role === ROLES.ADMIN) errors.role = "Administrators are added by invitation, not by changing a role";
+        else errors.role = `Must be "${ROLES.USER}"`;
     }
     if (body.accountType !== undefined) {
         if (oneOf(ACCOUNT_TYPES)(body.accountType)) changes.accountType = body.accountType;
@@ -79,6 +98,8 @@ router.patch("/users/:id", async (req, res) => {
 
     const target = await findUserById(req.targetId);
     if (!target) return res.status(404).json({ error: "User not found" });
+    const forbidden = guardTarget(req, target);
+    if (forbidden) return res.status(403).json({ error: forbidden });
 
     const demoting = changes.role === ROLES.USER || changes.status === USER_STATUS.SUSPENDED;
     if (demoting && toPublicUser(target).role === ROLES.ADMIN) {
@@ -90,7 +111,23 @@ router.patch("/users/:id", async (req, res) => {
         }
     }
 
-    res.json(await updateUser(req.targetId, changes));
+    const updated = await updateUser(req.targetId, changes);
+    if (changes.role === ROLES.USER && toPublicUser(target).role === ROLES.ADMIN) {
+        // A former admin keeps no authenticator; a future invitation sets up a new one.
+        await clearMfa(req.targetId);
+    }
+    recordAudit({
+        action: AUDIT_ACTIONS.USER_UPDATED,
+        actor: req.user,
+        target: { type: "user", id: updated.id, label: updated.email },
+        details: {
+            fields: Object.keys(changes).map((k) => (k === "passwordHash" ? "password" : k)),
+            ...(changes.role && { role: { from: toPublicUser(target).role, to: changes.role } }),
+            ...(changes.status && { status: { from: toPublicUser(target).status, to: changes.status } }),
+        },
+        req,
+    });
+    res.json(updated);
 });
 
 router.delete("/users/:id", async (req, res) => {
@@ -99,10 +136,19 @@ router.delete("/users/:id", async (req, res) => {
     }
     const target = await findUserById(req.targetId);
     if (!target) return res.status(404).json({ error: "User not found" });
+    const forbidden = guardTarget(req, target);
+    if (forbidden) return res.status(403).json({ error: forbidden });
     if (toPublicUser(target).role === ROLES.ADMIN && (await countActiveAdmins()) <= 1) {
         return res.status(400).json({ error: "At least one active admin must remain" });
     }
     await deleteUser(req.targetId);
+    recordAudit({
+        action: AUDIT_ACTIONS.USER_DELETED,
+        actor: req.user,
+        target: { type: "user", id: req.targetId.toString(), label: target.email },
+        details: { role: toPublicUser(target).role },
+        req,
+    });
     res.status(204).end();
 });
 
@@ -136,12 +182,47 @@ router.patch("/listings/:id", async (req, res) => {
 
     const listing = await updateAnyListing(req.targetId, value);
     if (!listing) return res.status(404).json({ error: "Listing not found" });
+    recordAudit({
+        action: AUDIT_ACTIONS.LISTING_MODERATED,
+        actor: req.user,
+        target: { type: "listing", id: req.targetId.toString(), label: listing.name },
+        details: { fields: Object.keys(value), ...(value.status && { status: value.status }) },
+        req,
+    });
     res.json(listing);
 });
 
 router.delete("/listings/:id", async (req, res) => {
     if (!(await deleteAnyListing(req.targetId))) return res.status(404).json({ error: "Listing not found" });
+    recordAudit({
+        action: AUDIT_ACTIONS.LISTING_DELETED,
+        actor: req.user,
+        target: { type: "listing", id: req.targetId.toString() },
+        req,
+    });
     res.status(204).end();
+});
+
+// ---- Audit logs (read-only) ----
+
+// GET /api/admin/audit-logs?action=&page=1&limit=25
+router.get("/audit-logs", async (req, res) => {
+    const { action = "", page = "1", limit = "25" } = req.query;
+    const pageNum = Number(page);
+    const limitNum = Number(limit);
+    // Action names are plain identifiers (new "invite.sent" style and older "USER_REGISTERED" style).
+    if (typeof action !== "string" || (action && !/^[A-Za-z_.]{1,64}$/.test(action))) {
+        return res.status(400).json({ error: "Unknown action filter" });
+    }
+    if (!Number.isInteger(pageNum) || pageNum < 1 || !Number.isInteger(limitNum) || limitNum < 1 || limitNum > 100) {
+        return res.status(400).json({ error: "page must be 1 or more and limit 1-100" });
+    }
+    res.json(await listAuditLogs({ action, page: pageNum, limit: limitNum }));
+});
+
+// GET /api/admin/audit-logs/actions — every action name present, for filtering.
+router.get("/audit-logs/actions", async (req, res) => {
+    res.json({ items: (await listAuditActions()).sort() });
 });
 
 export default router;
