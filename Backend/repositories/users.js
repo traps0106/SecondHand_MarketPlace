@@ -8,7 +8,7 @@ const CASE_INSENSITIVE = { locale: "en", strength: 2 };
 // Fields that are safe to send to clients. passwordHash and mfa (the encrypted
 // authenticator secret) are excluded from every projection except the ones
 // sign-in uses.
-const PUBLIC_FIELDS = { name: 1, email: 1, role: 1, accountType: 1, status: 1, isRoot: 1, createdAt: 1 };
+const PUBLIC_FIELDS = { name: 1, email: 1, phone: 1, role: 1, accountType: 1, status: 1, isRoot: 1, createdAt: 1, rating: 1 };
 
 export async function ensureUserIndexes() {
     // At most one root administrator can ever exist.
@@ -28,16 +28,27 @@ export function accountTypeOf(doc) {
     return doc.role === ACCOUNT_TYPES.SELLER ? ACCOUNT_TYPES.SELLER : ACCOUNT_TYPES.BUYER;
 }
 
+// A user's seller rating from buyers' reviews: { average (1 decimal), count }.
+// Kept as a running { sum, count } on the user document, so it can be shown next
+// to a name without reading every review. Administrators never have one (null).
+export function ratingOf(doc) {
+    if (!doc || roleOf(doc) === ROLES.ADMIN) return null;
+    const count = doc.rating?.count ?? 0;
+    return { average: count ? Math.round((doc.rating.sum / count) * 10) / 10 : null, count };
+}
+
 export function toPublicUser(doc) {
     return {
         id: doc._id.toString(),
         name: doc.name,
         email: doc.email,
+        phone: doc.phone ?? null,
         role: roleOf(doc),
         accountType: accountTypeOf(doc),
         status: doc.status ?? USER_STATUS.ACTIVE,
         isRoot: doc.isRoot === true,
         createdAt: doc.createdAt,
+        rating: ratingOf(doc),
     };
 }
 
@@ -96,10 +107,11 @@ export const countActiveAdmins = () =>
     users().countDocuments({ role: ROLES.ADMIN, status: { $ne: USER_STATUS.SUSPENDED } });
 
 // Registration always creates a normal user; the role is never taken from a client.
-export async function createUser({ name, email, passwordHash, accountType }) {
+export async function createUser({ name, email, passwordHash, accountType, phone = null }) {
     const doc = {
         name,
         email,
+        ...(phone && { phone }),
         passwordHash,
         role: ROLES.USER,
         accountType,

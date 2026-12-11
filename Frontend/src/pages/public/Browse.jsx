@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatBHD, yearRange } from '../../utils/format';
 import { getParts } from '../../api/parts';
 import SaveButton from '../../components/SaveButton';
+import { Rating } from '../../components/Rating';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 import { rememberBrowse } from '../../utils/lastBrowse';
 
 // Nothing is filtered until the visitor chooses a filter.
@@ -80,9 +82,13 @@ export default function Browse() {
     const [parts, setParts] = useState(null);
     const [loadError, setLoadError] = useState('');
 
-    useEffect(() => {
-        getParts().then(setParts).catch((e) => setLoadError(e.message));
+    // Reloaded whenever the tab comes back into view, so parts someone else
+    // has just bought disappear without a manual refresh.
+    const load = useCallback(() => {
+        getParts().then((p) => { setParts(p); setLoadError(''); }).catch((e) => setLoadError(e.message));
     }, []);
+    useEffect(load, [load]);
+    useAutoRefresh(load);
 
     const makes = useMemo(() => distinct(parts, 'make'), [parts]);
     const categories = useMemo(() => distinct(parts, 'category'), [parts]);
@@ -235,10 +241,11 @@ export default function Browse() {
                     </div>
                 ) : (
                     <ul className="part-grid">
-                        {results.map((p) => (
+                        {results.map((p, i) => (
                             <li key={p.id} className="part-card clickable-card">
                                 {p.imageUrl
-                                    ? <img className="photo-placeholder part-photo" src={p.imageUrl} alt="" loading="lazy" />
+                                    ? <img className="photo-placeholder part-photo" src={p.imageUrl} alt="" width="300" height="140"
+                                        loading={i < 4 ? 'eager' : 'lazy'} fetchPriority={i < 2 ? 'high' : 'auto'} decoding="async" />
                                     : <div className="photo-placeholder" aria-hidden="true"><span>⚙</span></div>}
                                 <div className="part-card-body">
                                     {/* The title link stretches over the whole card, so any part of it opens the part. */}
@@ -250,7 +257,7 @@ export default function Browse() {
                                         <span className="tag">{p.condition}</span> {p.stock > 0 ? 'In stock' : 'Out of stock'}
                                     </p>
                                     <p className="price-card">{formatBHD(p.price)}</p>
-                                    <p className="listing-meta seller-line">sold by {p.seller}</p>
+                                    <p className="listing-meta seller-line">sold by {p.seller} <Rating rating={p.sellerRating} /></p>
                                     <SaveButton partId={p.id} name={p.name} />
                                 </div>
                             </li>

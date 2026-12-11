@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { listMyListings, updateListingQuantity } from '../../api/seller';
 import useMeta from '../../hooks/useMeta';
+import ListingStatus from '../../components/ListingStatus';
 
 const isValidQuantity = (value, max) => /^\d+$/.test(value.trim()) && Number(value) <= max;
 
@@ -23,7 +24,7 @@ export default function Inventory() {
 
     const availability = ({ status, quantity }) => {
         if (status !== 'active') return `Hidden · ${statusLabel(status)}`;
-        return quantity > 0 ? 'Available' : 'Out of stock';
+        return quantity > 0 ? 'Available' : 'Sold out · add stock to sell again';
     };
 
     const setDraft = (id, draft) =>
@@ -127,7 +128,7 @@ export default function Inventory() {
                                         />
                                     </td>
                                     <td>{availability(listing)}</td>
-                                    <td><span className="status-badge">{statusLabel(listing.status)}</span></td>
+                                    <td><ListingStatus listing={listing} statusLabel={statusLabel} /></td>
                                 </tr>
                             ))}
                         </tbody>

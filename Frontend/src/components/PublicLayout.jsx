@@ -1,5 +1,7 @@
+import { Suspense } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { isAdmin, isSignedIn, rememberReturnPath } from '../auth';
+import PageLoading from './PageLoading';
 import SiteHeader from './SiteHeader';
 
 // Pages for buying: administrators are staff accounts and never buy or sell.
@@ -31,7 +33,7 @@ export default function PublicLayout({ requireAuth = false }) {
                 </div>
             )}
             <main id="main-content" tabIndex={-1} className="public-main">
-                <Outlet />
+                <Suspense fallback={<PageLoading />}><Outlet /></Suspense>
             </main>
         </div>
     );

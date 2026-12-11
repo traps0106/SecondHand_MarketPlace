@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { getCurrentUser, isAdmin as hasAdminRole, isSignedIn, rememberReturnPath } from '../auth';
+import PageLoading from './PageLoading';
 import { countPendingListings } from '../api/admin';
 import useAutoRefresh from '../hooks/useAutoRefresh';
 import SiteHeader from './SiteHeader';
@@ -99,7 +100,7 @@ export default function DashboardLayout({ isAdmin = false }) {
                 </aside>
 
                 <main className="main-content" id="main-content" tabIndex={-1}>
-                    <Outlet />
+                    <Suspense fallback={<PageLoading />}><Outlet /></Suspense>
                 </main>
             </div>
         </div>

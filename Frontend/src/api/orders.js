@@ -10,3 +10,6 @@ export const listSoldOrders = () => send('/sold');
 export const getOrder = (id) => send(`/${encodeURIComponent(id)}`);
 export const setOrderStatus = (id, status) =>
     send(`/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } });
+// Rate the seller of a completed order (once): rating 1-5, optional comment.
+export const reviewOrder = (id, rating, comment) =>
+    send(`/${encodeURIComponent(id)}/review`, { method: 'POST', body: { rating, comment } });
