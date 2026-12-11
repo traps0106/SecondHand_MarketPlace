@@ -4,7 +4,8 @@ import { verifyToken } from "../utils/auth.js";
 import { toObjectId } from "../utils/listings.js";
 
 // Authenticates the request from "Authorization: Bearer <jwt>" and sets
-// req.user = { _id, id, name, email, role, accountType, status }.
+// req.user = { _id, id, name, email, role, accountType, status, isRoot }
+// and req.auth = the verified token payload (sub, amr, iat, exp).
 //
 // Identity comes only from the verified token; headers or body fields such as
 // X-User-Id or "role" are never trusted. The account is reloaded from MongoDB
@@ -29,5 +30,6 @@ export async function requireUser(req, res, next) {
     }
 
     req.user = { _id: user._id, ...publicUser };
+    req.auth = payload;
     next();
 }

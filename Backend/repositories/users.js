@@ -1,13 +1,22 @@
-import { ACCOUNT_TYPES, ROLES, USER_STATUS } from "../config/auth.js";
+import { ACCOUNT_TYPES, MFA_LOCK_MS, MFA_MAX_FAILED_ATTEMPTS, ROLES, USER_STATUS } from "../config/auth.js";
 import { getDB } from "../config/db.js";
 
 const users = () => getDB().collection("users");
 
 const CASE_INSENSITIVE = { locale: "en", strength: 2 };
 
-// Fields that are safe to send to clients. passwordHash is excluded from every
-// projection except the one login uses.
-const PUBLIC_FIELDS = { name: 1, email: 1, role: 1, accountType: 1, status: 1, createdAt: 1 };
+// Fields that are safe to send to clients. passwordHash and mfa (the encrypted
+// authenticator secret) are excluded from every projection except the ones
+// sign-in uses.
+const PUBLIC_FIELDS = { name: 1, email: 1, role: 1, accountType: 1, status: 1, isRoot: 1, createdAt: 1 };
+
+export async function ensureUserIndexes() {
+    // At most one root administrator can ever exist.
+    await users().createIndex(
+        { isRoot: 1 },
+        { unique: true, partialFilterExpression: { isRoot: true }, name: "one_root_admin" }
+    );
+}
 
 // Authorization role (admin | user) and account type (buyer | seller) are
 // separate fields. Older records stored the account type in `role`
@@ -27,6 +36,7 @@ export function toPublicUser(doc) {
         role: roleOf(doc),
         accountType: accountTypeOf(doc),
         status: doc.status ?? USER_STATUS.ACTIVE,
+        isRoot: doc.isRoot === true,
         createdAt: doc.createdAt,
     };
 }
@@ -35,12 +45,16 @@ export function toPublicUser(doc) {
 export const findUserByEmail = (email) =>
     users().findOne({ email }, { projection: PUBLIC_FIELDS, collation: CASE_INSENSITIVE });
 
-// Includes passwordHash. Only the login route uses this.
+// Includes passwordHash and mfa. Only sign-in uses this.
 export const findUserForLogin = (email) =>
     users().findOne(
         { email },
-        { projection: { ...PUBLIC_FIELDS, passwordHash: 1 }, collation: CASE_INSENSITIVE }
+        { projection: { ...PUBLIC_FIELDS, passwordHash: 1, mfa: 1 }, collation: CASE_INSENSITIVE }
     );
+
+export const findUserWithMfa = (_id) => users().findOne({ _id }, { projection: { ...PUBLIC_FIELDS, mfa: 1 } });
+
+export const findRootAdmin = () => users().findOne({ isRoot: true }, { projection: { ...PUBLIC_FIELDS, passwordHash: 1 } });
 
 export const findUserById = (_id) => users().findOne({ _id }, { projection: PUBLIC_FIELDS });
 
@@ -84,23 +98,58 @@ export async function deleteUser(_id) {
     return deletedCount > 0;
 }
 
-// Creates the account, or promotes it (and resets its password) when the email
-// already exists. Used by the create-admin script only.
-export async function upsertAdmin({ name, email, passwordHash }) {
-    const existing = await findUserByEmail(email);
-    if (existing) {
-        return updateUser(existing._id, { role: ROLES.ADMIN, status: USER_STATUS.ACTIVE, passwordHash });
-    }
-    const { insertedId } = await users().insertOne({
+// Creates an administrator with an authenticator already enrolled. Used by
+// the root-admin script and by invitation acceptance (inside a transaction);
+// nothing else creates admins. `lastStep` is the TOTP step just used to prove
+// enrolment, so that same code cannot be replayed to sign in.
+export async function createAdminAccount({ name, email, passwordHash, mfaSecret, lastStep, isRoot = false }, { session } = {}) {
+    const now = new Date();
+    const doc = {
         name,
         email,
         passwordHash,
         role: ROLES.ADMIN,
         accountType: ACCOUNT_TYPES.BUYER,
         status: USER_STATUS.ACTIVE,
-        createdAt: new Date(),
-    });
-    return toPublicUser(await findUserById(insertedId));
+        mfa: { secret: mfaSecret, enrolledAt: now, lastStep, failedAttempts: 0 },
+        createdAt: now,
+        ...(isRoot && { isRoot: true }),
+    };
+    const { insertedId } = await users().insertOne(doc, { session });
+    return toPublicUser({ ...doc, _id: insertedId });
+}
+
+// Replaces an admin's authenticator (root-admin script, --reset-mfa).
+export const replaceMfaSecret = (_id, mfaSecret, lastStep) =>
+    users().updateOne(
+        { _id },
+        { $set: { mfa: { secret: mfaSecret, enrolledAt: new Date(), lastStep, failedAttempts: 0 }, updatedAt: new Date() } }
+    );
+
+export const clearMfa = (_id) => users().updateOne({ _id }, { $unset: { mfa: "" } });
+
+// Records a correct code. Fails (returns false) when this step or a later one
+// was already used, so a code that was seen once cannot be replayed.
+export async function useTotpStep(_id, step) {
+    const { modifiedCount } = await users().updateOne(
+        { _id, $or: [{ "mfa.lastStep": { $lt: step } }, { "mfa.lastStep": { $exists: false } }] },
+        { $set: { "mfa.lastStep": step, "mfa.failedAttempts": 0 }, $unset: { "mfa.lockedUntil": "" } }
+    );
+    return modifiedCount === 1;
+}
+
+// Counts a wrong code; after too many in a row the account's code step is
+// paused for a while. Returns the lock expiry when this attempt caused a lock.
+export async function recordMfaFailure(_id) {
+    const doc = await users().findOneAndUpdate(
+        { _id },
+        { $inc: { "mfa.failedAttempts": 1 } },
+        { returnDocument: "after", projection: { "mfa.failedAttempts": 1 } }
+    );
+    if ((doc?.mfa?.failedAttempts ?? 0) < MFA_MAX_FAILED_ATTEMPTS) return null;
+    const lockedUntil = new Date(Date.now() + MFA_LOCK_MS);
+    await users().updateOne({ _id }, { $set: { "mfa.lockedUntil": lockedUntil, "mfa.failedAttempts": 0 } });
+    return lockedUntil;
 }
 
 // Includes passwordHash. Used to re-check the current password before it is
