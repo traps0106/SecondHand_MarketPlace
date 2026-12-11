@@ -147,6 +147,12 @@ export default function MyListings() {
                                             <td>{item.quantity}</td>
                                             <td>
                                                 <span className="status-badge">{statusLabel(item.status)}</span>
+                                                {item.status === 'rejected' && item.moderationNote && (
+                                                    <p className="moderation-note" style={{ maxWidth: '18rem' }}>
+                                                        <strong>Why:</strong> {item.moderationNote}
+                                                        <br />Edit the listing to fix it and send it for review again.
+                                                    </p>
+                                                )}
                                             </td>
                                             <td>
                                                 <button

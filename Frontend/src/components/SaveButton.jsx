@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { isSignedIn } from '../auth';
+import { isAdmin, isSignedIn } from '../auth';
 import { getWishlistIds, saveItem, unsaveItem } from '../api/wishlist';
 
 // One request per page load for "which parts have I saved", shared by every button.
@@ -44,6 +44,9 @@ export default function SaveButton({ partId, name }) {
             setBusy(false);
         }
     };
+
+    // Staff accounts don't save items.
+    if (isAdmin()) return null;
 
     return (
         <button

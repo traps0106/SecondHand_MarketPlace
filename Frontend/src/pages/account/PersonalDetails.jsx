@@ -24,8 +24,8 @@ export default function PersonalDetails() {
     };
 
     return (
-        <div>
-            <div className="card" style={{ maxWidth: '500px' }}>
+        <div className="narrow-page">
+            <div className="card">
                 <h2 className="card-title">Personal details</h2>
                 <p className="card-subtitle">Keep your name up to date. Your email is your sign-in and cannot be changed here.</p>
 

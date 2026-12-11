@@ -94,7 +94,7 @@ export default function AcceptInvite() {
             const { user, token: session } = await acceptInvite({ token, name: name.trim(), password, code: digits });
             sessionStorage.removeItem(TOKEN_KEY);
             signIn(user, session);
-            navigate('/admin/users', { replace: true });
+            navigate('/admin/dashboard', { replace: true });
         } catch (err) {
             if (err.details?.code) {
                 setCode('');

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { formatBHD, formatDate, yearRange } from '../../utils/format';
 import { getPart } from '../../api/parts';
-import { getCurrentUser, isSignedIn } from '../../auth';
+import { getCurrentUser, isAdmin, isSignedIn } from '../../auth';
 import { addToCart } from '../../api/cart';
 import { placeOrder as createOrder } from '../../api/orders';
 import SaveButton from '../../components/SaveButton';
@@ -77,6 +77,7 @@ export default function PartDetails() {
                     </p>
                     <p className="price-large">{formatBHD(part.price)}</p>
 
+                    {!isAdmin() && (
                     <div className="form-group">
                         <label htmlFor="quantity">Quantity</label>
                         <div className="stepper">
@@ -111,7 +112,15 @@ export default function PartDetails() {
                         </div>
                         <p className="listing-meta" id="quantity-hint">{outOfStock ? 'Currently unavailable' : `Maximum ${max} available`}</p>
                     </div>
+                    )}
 
+                    {isAdmin() ? (
+                        <div className="delete-actions">
+                            <Link to="/browse" className="btn-secondary btn-link">Back to results</Link>
+                            <Link to="/admin/moderation" className="btn-secondary btn-link">Open listing moderation</Link>
+                        </div>
+                    ) : (
+                    <>
                     {isOwn && <div className="banner" role="status">This is your own listing, so you can't buy it.</div>}
 
                     {cartMsg && (
@@ -130,6 +139,9 @@ export default function PartDetails() {
                         <SaveButton partId={part.id} name={part.name} />
                         <Link to="/browse" className="btn-secondary btn-link">Back to results</Link>
                     </div>
+
+                    </>
+                    )}
 
                     <p className="listing-meta" style={{ margin: '1rem 0' }}>
                         Simulated order only — no real payment is taken. Stock is checked when you place the order.

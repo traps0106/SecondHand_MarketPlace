@@ -1,113 +1,118 @@
-import React from 'react';
-import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
-import { isAdmin as hasAdminRole, isRootAdmin, isSignedIn, signOut } from '../auth';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { getCurrentUser, isAdmin as hasAdminRole, isSignedIn, rememberReturnPath, signOut } from '../auth';
+import { countPendingListings } from '../api/admin';
+import useAutoRefresh from '../hooks/useAutoRefresh';
+
+const navClass = ({ isActive }) => `nav-item ${isActive ? 'active' : ''}`;
+
+// Account pages that also exist for administrators, inside the admin portal.
+// Every other /account page is for buying and selling, which admins don't do.
+const ADMIN_EQUIVALENT = {
+    'personal-details': '/admin/account',
+    security: '/admin/account',
+};
+
+function AdminNav({ pending }) {
+    return (
+        <>
+            <NavLink to="/admin/dashboard" className={navClass}>Dashboard</NavLink>
+            <NavLink to="/admin/users" className={navClass}>User management</NavLink>
+            <NavLink to="/admin/moderation" className={navClass}>
+                Listing moderation
+                {pending > 0 && (
+                    <span className="nav-badge" aria-label={`${pending} waiting for review`}>{pending}</span>
+                )}
+            </NavLink>
+            <NavLink to="/admin/administrators" className={navClass}>Administrators</NavLink>
+            <NavLink to="/admin/audit-logs" className={navClass}>Audit logs</NavLink>
+            <div className="nav-separator" />
+            <div className="sidebar-title">Your account</div>
+            <NavLink to="/admin/account" className={navClass}>My account</NavLink>
+        </>
+    );
+}
+
+function UserNav() {
+    return (
+        <>
+            <NavLink to="/account/overview" className={navClass}>Overview</NavLink>
+            <NavLink to="/account/listings" className={navClass}>My listings</NavLink>
+            <NavLink to="/account/inventory" className={navClass}>Inventory</NavLink>
+            <NavLink to="/account/sold-items" className={navClass}>Sold items</NavLink>
+            <NavLink to="/wishlist" className={navClass}>Saved items</NavLink>
+            <NavLink to="/account/order-history" className={navClass}>Order history</NavLink>
+            <NavLink to="/account/personal-details" className={navClass}>Personal details</NavLink>
+            <NavLink to="/account/security" className={navClass}>Security</NavLink>
+        </>
+    );
+}
 
 export default function DashboardLayout({ isAdmin = false }) {
     const navigate = useNavigate();
+    const location = useLocation();
+    const signedIn = isSignedIn();
+    const admin = hasAdminRole();
+    const user = getCurrentUser();
+    const [pending, setPending] = useState(0);
+
+    const loadPending = useCallback(() => {
+        if (!isAdmin || !admin) return;
+        countPendingListings().then((res) => setPending(res.pending)).catch(() => {});
+    }, [isAdmin, admin]);
+
+    // Re-count on every admin page change, and when the tab becomes visible.
+    useEffect(loadPending, [loadPending, location.pathname]);
+    useAutoRefresh(loadPending);
 
     const handleLogout = () => {
         signOut();
         navigate('/login');
     };
 
-    // Role check: signed-out users go to login, non-admins see Access denied on admin pages.
-    if (!isSignedIn()) return <Navigate to="/login" replace />;
-    if (isAdmin && !hasAdminRole()) return <Navigate to="/access-denied" replace />;
+    if (!signedIn) {
+        rememberReturnPath(location.pathname + location.search);
+        return <Navigate to="/login" replace />;
+    }
+    if (isAdmin && !admin) return <Navigate to="/access-denied" replace />;
+    // Administrators have one home: the admin portal.
+    if (!isAdmin && admin) {
+        const page = location.pathname.split('/')[2];
+        return <Navigate to={ADMIN_EQUIVALENT[page] ?? '/admin/dashboard'} replace />;
+    }
 
     return (
         <div>
-            {/* App Header */}
+            <a href="#main-content" className="skip-link">Skip to main content</a>
             <header className="app-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h1>Parts Market</h1>
+                <h1>
+                    <Link to={isAdmin ? '/admin/dashboard' : '/browse'} className="brand-link">Parts Market</Link>
+                </h1>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    <Link to="/browse" className="public-nav-link">Browse parts</Link>
-                    <span className="portal-label">
-                        {isAdmin ? 'Admin Portal' : 'User Portal'}
-                    </span>
+                    <Link to="/browse" className="public-nav-link">{isAdmin ? 'View marketplace' : 'Browse parts'}</Link>
+                    <span className="portal-label">{isAdmin ? 'Admin Portal' : 'User Portal'}</span>
                 </div>
             </header>
 
-            {/* Main Layout Container */}
             <div className="layout-container">
-                {/* Sidebar Navigation */}
                 <aside className="sidebar">
                     <div>
-                        <div className="sidebar-title">
-                            {isAdmin ? 'Administration' : 'MY ACCOUNT'}
-                        </div>
-                        <nav className="nav-list">
-                            {!isAdmin ? (
-                                <>
-                                    <NavLink to="/account/overview" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                        Overview
-                                    </NavLink>
-                                    <NavLink to="/account/listings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                        My listings
-                                    </NavLink>
-                                    <NavLink to="/account/inventory" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                        Inventory
-                                    </NavLink>
-                                    <NavLink to="/account/sold-items" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                        Sold items
-                                    </NavLink>
-                                    <NavLink to="/wishlist" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                        Saved items
-                                    </NavLink>
-                                    <NavLink to="/account/order-history" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                        Order history
-                                    </NavLink>
-                                    <NavLink to="/account/personal-details" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                        Personal details
-                                    </NavLink>
-                                    <NavLink to="/account/security" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                        Security
-                                    </NavLink>
-
-                                    {/* Sidebar Separator Line & Log Out Button */}
-                                    <div className="nav-separator" />
-                                    <button
-                                        onClick={handleLogout}
-                                        className="nav-item"
-                                    >
-                                        Log out
-                                    </button>
-                                </>
-                            ) : (
-                                <>
-                                    <NavLink to="/admin/users" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                        Overview
-                                    </NavLink>
-                                    <NavLink to="/admin/moderation" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                        Listing moderation
-                                    </NavLink>
-                                    <NavLink to="/admin/audit-logs" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                        Audit logs
-                                    </NavLink>
-                                    {isRootAdmin() && (
-                                        <NavLink to="/admin/invites" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                            Invite administrators
-                                        </NavLink>
-                                    )}
-                                    <NavLink to="/admin/security" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                                        Security
-                                    </NavLink>
-
-                                    {/* Sidebar Separator Line & Log Out Button */}
-                                    <div className="nav-separator" />
-                                    <button
-                                        onClick={handleLogout}
-                                        className="nav-item"
-                                    >
-                                        Log out
-                                    </button>
-                                </>
+                        <div className="sidebar-title">{isAdmin ? 'Administration' : 'My account'}</div>
+                        <nav className="nav-list" aria-label={isAdmin ? 'Administration' : 'My account'}>
+                            {isAdmin ? <AdminNav pending={pending} /> : <UserNav />}
+                            <div className="nav-separator" />
+                            {user && (
+                                <p className="sidebar-user">
+                                    Signed in as <strong>{user.name}</strong>
+                                    {isAdmin && <span>{user.isRoot ? 'Root administrator' : 'Administrator'}</span>}
+                                </p>
                             )}
+                            <button onClick={handleLogout} className="nav-item" type="button">Log out</button>
                         </nav>
                     </div>
                 </aside>
 
-                {/* Page Main Content */}
-                <main className="main-content">
+                <main className="main-content" id="main-content" tabIndex={-1}>
                     <Outlet />
                 </main>
             </div>

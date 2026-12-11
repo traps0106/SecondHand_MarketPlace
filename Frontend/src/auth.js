@@ -60,3 +60,33 @@ export function updateStoredUser(changes) {
         /* storage unavailable */
     }
 }
+
+// Where to go after signing in again when a session expired mid-visit.
+const RETURN_KEY = 'pm-return-to';
+
+export function rememberReturnPath(path) {
+    try {
+        if (path && path.startsWith('/') && !path.startsWith('/login')) sessionStorage.setItem(RETURN_KEY, path);
+    } catch {
+        /* storage unavailable */
+    }
+}
+
+// The remembered path if it suits this account (admins go back to admin
+// pages, everyone else to non-admin pages), otherwise the account's home.
+export function takeReturnPath(user) {
+    let path = null;
+    try {
+        path = sessionStorage.getItem(RETURN_KEY);
+        sessionStorage.removeItem(RETURN_KEY);
+    } catch {
+        /* storage unavailable */
+    }
+    const home = homePathFor(user);
+    if (!path) return home;
+    const adminPath = path.startsWith('/admin');
+    return adminPath === (user.role === 'admin') ? path : home;
+}
+
+// Where each kind of account lands after signing in.
+export const homePathFor = (user) => (user?.role === 'admin' ? '/admin/dashboard' : '/account/overview');

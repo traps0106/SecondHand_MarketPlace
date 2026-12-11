@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { signOut } from '../../auth';
+import { getCurrentUser, signOut } from '../../auth';
 import { changePassword, deleteMyAccount } from '../../api/session';
 import { PASSWORD_MIN_LENGTH, passwordProblem } from '../../utils/format';
 
-export default function Security() {
+// Used in both portals. For administrators (`admin`), the password minimum is
+// longer and the root administrator's account cannot be deleted.
+const ADMIN_PASSWORD_MIN_LENGTH = 12;
+
+export default function Security({ admin = false }) {
+    const user = getCurrentUser();
+    const minLength = admin ? ADMIN_PASSWORD_MIN_LENGTH : PASSWORD_MIN_LENGTH;
     const navigate = useNavigate();
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -28,7 +34,7 @@ export default function Security() {
         e.preventDefault();
         setMessage(null);
         const found = {};
-        const problem = passwordProblem(newPassword);
+        const problem = admin && [...newPassword].length < minLength ? `Use at least ${minLength} characters` : passwordProblem(newPassword);
         if (problem) found.newPassword = problem;
         if (newPassword !== confirmPassword) found.confirmPassword = 'Passwords do not match';
         setErrors(found);
@@ -60,8 +66,8 @@ export default function Security() {
     const describe = (name) => (errors[name] ? { 'aria-invalid': 'true', 'aria-describedby': `${name}-error` } : {});
 
     return (
-        <div>
-            <div className="card" style={{ maxWidth: '500px' }}>
+        <div className="narrow-page">
+            <div className="card">
                 <h2 className="card-title">Change password</h2>
                 {message && <div className={`banner ${message.ok ? 'banner-success' : ''}`} role={message.ok ? 'status' : 'alert'}>{message.text}</div>}
 
@@ -82,7 +88,7 @@ export default function Security() {
                         <label htmlFor="NewPass">New password</label>
                         <input id="NewPass" type={showPassword ? 'text' : 'password'} autoComplete="new-password" className="form-input"
                             value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required {...describe('newPassword')} />
-                        <p className="field-hint">At least {PASSWORD_MIN_LENGTH} characters. Spaces and any characters are fine — a long phrase works well.</p>
+                        <p className="field-hint">At least {minLength} characters. Spaces and any characters are fine — a long phrase works well.</p>
                         {fieldError('newPassword')}
                     </div>
 
@@ -100,9 +106,22 @@ export default function Security() {
                 </form>
             </div>
 
-            <div className="card" style={{ maxWidth: '500px' }}>
+            {admin && user?.isRoot ? (
+            <div className="card">
                 <h2 className="card-title">Delete account</h2>
-                <p className="card-subtitle">This removes your account, your listings, your cart and your saved items. It cannot be undone.</p>
+                <p className="card-subtitle">
+                    The root administrator account can't be deleted: it is the one account that can invite and manage
+                    other administrators.
+                </p>
+            </div>
+            ) : (
+            <div className="card">
+                <h2 className="card-title">Delete account</h2>
+                <p className="card-subtitle">
+                    {admin
+                        ? 'This removes your administrator account. To become an administrator again you will need a new invitation.'
+                        : 'This removes your account, your listings, your cart and your saved items. It cannot be undone.'}
+                </p>
                 {deleteError && <div className="banner" role="alert">{deleteError}</div>}
 
                 <form onSubmit={handleDeleteAccount}>
@@ -124,6 +143,7 @@ export default function Security() {
                     </button>
                 </form>
             </div>
+            )}
         </div>
     );
 }

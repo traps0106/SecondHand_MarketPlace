@@ -772,3 +772,68 @@ h2, .card-title, .part-card-title, .order-summary-title { font-family: "Fraunces
 .field-hint { font-size: 0.75rem; color: var(--grey); margin-top: 0.25rem; }
 .mode-switch { display: inline-flex; gap: 0.25rem; align-items: center; font-size: 0.8rem; }
 .inline-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+
+/* ---- Admin portal & account pages ---- */
+
+/* Single-form pages (account settings) sit centred instead of hugging the sidebar. */
+.narrow-page { max-width: 560px; margin: 0 auto; width: 100%; }
+.narrow-page > .card, .narrow-page .card { max-width: none; }
+.narrow-page .page-heading { text-align: left; }
+
+.nav-badge {
+  display: inline-block; min-width: 1.4rem; margin-left: 0.5rem; padding: 0 0.4rem;
+  border-radius: 999px; background: var(--orange); color: var(--black);
+  font-size: 0.75rem; font-weight: 700; line-height: 1.4rem; text-align: center;
+}
+.sidebar-user { font-size: 0.8rem; margin: 0.5rem 0.75rem; opacity: 0.85; }
+.sidebar-user span { display: block; font-size: 0.75rem; }
+
+.admin-strip {
+  background: var(--tint); border-bottom: 1px solid var(--border);
+  padding: 0.6rem 2rem; font-size: 0.875rem; color: var(--forest);
+}
+
+.page-toolbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.page-toolbar .page-heading { margin-bottom: 0; }
+.toolbar-actions { display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; }
+.updated-at { font-size: 0.75rem; color: var(--grey); }
+
+/* Dashboard */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.stat-tile { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; box-shadow: var(--shadow); }
+.stat-label { font-size: 0.8rem; color: var(--grey); margin: 0 0 0.35rem; }
+.stat-value { font-size: 1.6rem; font-weight: 600; color: var(--black); margin: 0; font-variant-numeric: tabular-nums; }
+.stat-sub { font-size: 0.75rem; color: var(--grey); margin: 0.35rem 0 0; }
+.stat-tile a { color: inherit; }
+.chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+.chart-card { position: relative; }
+.chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-svg text { font-size: 11px; fill: var(--grey); font-variant-numeric: tabular-nums; }
+.chart-tooltip {
+  position: absolute; pointer-events: none; background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow); padding: 0.4rem 0.6rem; font-size: 0.8rem;
+  color: var(--black); white-space: nowrap; transform: translate(-50%, -110%);
+}
+.chart-tooltip strong { display: block; font-size: 0.95rem; }
+.hbar-list { list-style: none; margin: 0; padding: 0; }
+.hbar-row { display: grid; grid-template-columns: minmax(7rem, 38%) 1fr; gap: 0.75rem; align-items: center; padding: 0.3rem 0; font-size: 0.85rem; }
+.hbar-track { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.hbar-fill { height: 14px; background: #2f7a3e; border-radius: 0 4px 4px 0; min-width: 2px; }
+.hbar-value { font-variant-numeric: tabular-nums; color: var(--black); font-weight: 600; }
+.chart-table summary { cursor: pointer; font-size: 0.8rem; color: var(--link); margin-top: 0.75rem; }
+.chart-table table { margin-top: 0.5rem; }
+
+/* Administrators */
+.admin-card-root { border-left: 4px solid var(--forest); }
+.admin-row-meta { font-size: 0.8rem; color: var(--grey); }
+.pill { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: var(--tint-strong); color: var(--forest); margin-left: 0.4rem; vertical-align: middle; }
+.pill-warn { background: var(--danger-bg); color: #991b1b; }
+
+/* Moderation */
+.moderation-photo { width: 100%; max-height: 240px; object-fit: contain; background: var(--smoke); border-radius: var(--radius-sm); margin-bottom: 1rem; }
+.moderation-note { background: var(--danger-bg); border: 1px solid var(--danger-border); border-radius: var(--radius-sm); padding: 0.6rem 0.8rem; font-size: 0.85rem; margin: 0.5rem 0; }
+
+@media (max-width: 900px) {
+  .chart-grid { grid-template-columns: 1fr; }
+  .admin-strip { padding: 0.6rem 1rem; }
+}

@@ -1,4 +1,5 @@
 import { API } from './config';
+import { rememberReturnPath, signOut } from '../auth';
 
 // Error thrown for any non-2xx response. `details` holds per-field
 // validation messages when the server sends them.
@@ -28,6 +29,16 @@ export async function apiRequest(path, { method = 'GET', body, headers } = {}) {
     if (res.status === 204) return null;
 
     const data = await res.json().catch(() => ({}));
+
+    // A signed-in request refused with 401 means the session ended (expired
+    // token, or an admin session without its second step). Sign out and go to
+    // the sign-in page, coming back here afterwards.
+    if (res.status === 401 && headers?.Authorization) {
+        rememberReturnPath(window.location.pathname + window.location.search);
+        signOut();
+        window.location.assign('/login?expired=1');
+    }
+
     if (!res.ok) throw new ApiError(data.error ?? `Request failed (${res.status})`, res.status, data.details);
     return data;
 }

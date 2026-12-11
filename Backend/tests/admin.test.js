@@ -391,6 +391,64 @@ describe("protecting administrator accounts", () => {
     });
 });
 
+describe("administrator passwords", () => {
+    test("changing an admin password keeps the 12-character minimum", async () => {
+        const short = await call("PATCH", "/api/auth/me/password", {
+            token: state.rootToken,
+            body: { currentPassword: ROOT.password, newPassword: "only-9-ch" },
+        });
+        assert.equal(short.status, 400);
+        assert.match(short.body.details.newPassword, /12/);
+    });
+});
+
+describe("user management", () => {
+    test("the user list shows roles, the root flag and whether admins have an authenticator", async () => {
+        const res = await call("GET", "/api/admin/users", { token: state.rootToken });
+        assert.equal(res.status, 200);
+        const root = res.body.items.find((u) => u.email === ROOT.email);
+        assert.equal(root.isRoot, true);
+        assert.equal(root.authenticator, true);
+        const user = res.body.items.find((u) => u.email === "uma@example.com");
+        assert.equal(user.authenticator, undefined);
+        assert.ok(!/passwordHash|"secret"|lastStep/.test(JSON.stringify(res.body)));
+    });
+
+    test("suspending with a reason keeps the reason in the audit log only", async () => {
+        const uma = (await call("GET", "/api/admin/users", { token: state.rootToken })).body.items.find((u) => u.email === "uma@example.com");
+        const tooLong = await call("PATCH", `/api/admin/users/${uma.id}`, { token: state.rootToken, body: { status: "suspended", reason: "x".repeat(201) } });
+        assert.equal(tooLong.status, 400);
+
+        const res = await call("PATCH", `/api/admin/users/${uma.id}`, { token: state.rootToken, body: { status: "suspended", reason: "Spam listings" } });
+        assert.equal(res.status, 200);
+        assert.equal(res.body.status, "suspended");
+        const stored = await getDB().collection("users").findOne({ email: "uma@example.com" });
+        assert.equal(stored.reason, undefined);
+        const log = await call("GET", "/api/admin/audit-logs?action=user.updated", { token: state.rootToken });
+        assert.equal(log.body.items[0].details.reason, "Spam listings");
+
+        const back = await call("PATCH", `/api/admin/users/${uma.id}`, { token: state.rootToken, body: { status: "active" } });
+        assert.equal(back.body.status, "active");
+    });
+
+    test("demo flow: root removes an admin, then the same email can be invited again", async () => {
+        const del = await call("DELETE", `/api/admin/users/${state.newAdminId}`, { token: state.rootToken, body: { reason: "Demo reset" } });
+        assert.equal(del.status, 204);
+        assert.equal(await getDB().collection("users").countDocuments({ email: "new.admin@example.com" }), 0);
+
+        const again = await call("POST", "/api/admin/invites", { token: state.rootToken, body: { email: "new.admin@example.com" } });
+        assert.equal(again.status, 201);
+        const token = tokenFrom(again.body.inviteLink);
+        const secret = (await call("POST", "/api/invites/enroll", { body: { token } })).body.manualKey.replace(/\s/g, "");
+        const accepted = await call("POST", "/api/invites/accept", { body: { token, name: "New Admin again", password: ADMIN_PASSWORD, code: totp(secret) } });
+        assert.equal(accepted.status, 201);
+        assert.equal(accepted.body.user.role, "admin");
+
+        const log = await call("GET", "/api/admin/audit-logs?action=user.deleted", { token: state.rootToken });
+        assert.equal(log.body.items[0].details.reason, "Demo reset");
+    });
+});
+
 describe("audit log", () => {
     test("records sign-ins, invitations and denied access, readable by admins only", async () => {
         const res = await call("GET", "/api/admin/audit-logs?limit=100", { token: state.rootToken });

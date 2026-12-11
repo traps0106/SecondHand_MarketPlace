@@ -4,14 +4,15 @@ import { LISTING_STATUS } from "../config/referenceData.js";
 import { requireUser } from "../middleware/currentUser.js";
 import { requireAdmin, requireRoot } from "../middleware/authorize.js";
 import { AUDIT_ACTIONS, listAuditActions, listAuditLogs, recordAudit } from "../repositories/auditLogs.js";
+import { getDashboardStats } from "../repositories/stats.js";
 import adminInviteRoutes from "./adminInvites.js";
-import { deleteAnyListing, findAllListings, updateAnyListing } from "../repositories/adminListings.js";
+import { countPendingListings, deleteAnyListing, findAllListings, updateAnyListing } from "../repositories/adminListings.js";
 import {
     clearMfa,
     countActiveAdmins,
-    deleteUser,
+    deleteAccount,
     findUserById,
-    listUsers,
+    listUsersForAdmin,
     toPublicUser,
     updateUser,
 } from "../repositories/users.js";
@@ -35,12 +36,38 @@ router.param("id", (req, res, next, id) => {
     next();
 });
 
+// ---- Dashboard ----
+
+// GET /api/admin/stats?days=30 — counts and daily series for the dashboard.
+router.get("/stats", async (req, res) => {
+    const days = Number(req.query.days ?? 30);
+    if (![7, 30, 90].includes(days)) return res.status(400).json({ error: "days must be 7, 30 or 90" });
+    res.json(await getDashboardStats({ days }));
+});
+
 // ---- Users ----
 
+// GET /api/admin/users?role=user|admin
 router.get("/users", async (req, res) => {
-    const items = (await listUsers()).map(toPublicUser);
+    const { role = "" } = req.query;
+    if (typeof role !== "string" || (role && !Object.values(ROLES).includes(role))) {
+        return res.status(400).json({ error: "role must be \"user\" or \"admin\"" });
+    }
+    const items = await listUsersForAdmin({ role });
     res.json({ items, total: items.length });
 });
+
+// Optional note explaining a suspension, removal or deletion. It is kept only
+// in the audit log, not on the account.
+const REASON_MAX = 200;
+function readReason(raw, errors) {
+    if (raw === undefined || raw === null || raw === "") return null;
+    if (typeof raw !== "string" || raw.trim().length > REASON_MAX) {
+        errors.reason = `Reason must be text of at most ${REASON_MAX} characters`;
+        return null;
+    }
+    return raw.trim() || null;
+}
 
 router.get("/users/:id", async (req, res) => {
     const user = await findUserById(req.targetId);
@@ -85,6 +112,7 @@ router.patch("/users/:id", async (req, res) => {
         if (oneOf(USER_STATUS)(body.status)) changes.status = body.status;
         else errors.status = `Must be one of: ${Object.values(USER_STATUS).join(", ")}`;
     }
+    const reason = readReason(body.reason, errors);
     if (body.password !== undefined) {
         const passwordError = validatePassword(body.password);
         if (passwordError) errors.password = passwordError;
@@ -124,13 +152,20 @@ router.patch("/users/:id", async (req, res) => {
             fields: Object.keys(changes).map((k) => (k === "passwordHash" ? "password" : k)),
             ...(changes.role && { role: { from: toPublicUser(target).role, to: changes.role } }),
             ...(changes.status && { status: { from: toPublicUser(target).status, to: changes.status } }),
+            ...(reason && { reason }),
         },
         req,
     });
     res.json(updated);
 });
 
+// DELETE /api/admin/users/:id  { reason? }
+// Removes the account with its listings, cart and saved items (orders are kept
+// for the other party). The email can then register or be invited again.
 router.delete("/users/:id", async (req, res) => {
+    const errors = {};
+    const reason = readReason(req.body?.reason, errors);
+    if (errors.reason) return res.status(400).json({ error: "Some fields are invalid", details: errors });
     if (req.targetId.equals(req.user._id)) {
         return res.status(400).json({ error: "You cannot delete your own account" });
     }
@@ -141,12 +176,12 @@ router.delete("/users/:id", async (req, res) => {
     if (toPublicUser(target).role === ROLES.ADMIN && (await countActiveAdmins()) <= 1) {
         return res.status(400).json({ error: "At least one active admin must remain" });
     }
-    await deleteUser(req.targetId);
+    await deleteAccount(req.targetId);
     recordAudit({
         action: AUDIT_ACTIONS.USER_DELETED,
         actor: req.user,
         target: { type: "user", id: req.targetId.toString(), label: target.email },
-        details: { role: toPublicUser(target).role },
+        details: { role: toPublicUser(target).role, ...(reason && { reason }) },
         req,
     });
     res.status(204).end();
@@ -165,6 +200,11 @@ router.get("/listings", async (req, res) => {
     res.json({ items, total: items.length });
 });
 
+// GET /api/admin/listings/pending-count — for the "waiting for review" badge.
+router.get("/listings/pending-count", async (req, res) => {
+    res.json({ pending: await countPendingListings() });
+});
+
 // PATCH /api/admin/listings/:id  — listing fields and/or moderation `status`.
 router.patch("/listings/:id", async (req, res) => {
     // A body with only `status` (approve/reject) has no listing fields to validate.
@@ -175,18 +215,26 @@ router.patch("/listings/:id", async (req, res) => {
         if (typeof status === "string" && STATUSES.has(status)) value.status = status;
         else errors.status = `Must be one of: ${[...STATUSES].join(", ")}`;
     }
+    // Rejecting needs a reason: the seller sees it and can fix the listing.
+    let reason = null;
+    if (value.status === LISTING_STATUS.REJECTED) {
+        const raw = req.body?.reason;
+        if (typeof raw !== "string" || !raw.trim()) errors.reason = "Tell the seller why the listing is rejected";
+        else if (raw.trim().length > 500) errors.reason = "Keep the reason to 500 characters or fewer";
+        else reason = raw.trim();
+    }
     if (Object.keys(errors).length) {
         return res.status(400).json({ error: "Some fields are invalid", details: errors });
     }
     if (!Object.keys(value).length) return res.status(400).json({ error: "Nothing to update" });
 
-    const listing = await updateAnyListing(req.targetId, value);
+    const listing = await updateAnyListing(req.targetId, value, { moderator: req.user, reason });
     if (!listing) return res.status(404).json({ error: "Listing not found" });
     recordAudit({
         action: AUDIT_ACTIONS.LISTING_MODERATED,
         actor: req.user,
         target: { type: "listing", id: req.targetId.toString(), label: listing.name },
-        details: { fields: Object.keys(value), ...(value.status && { status: value.status }) },
+        details: { fields: Object.keys(value), ...(value.status && { status: value.status }), ...(reason && { reason }) },
         req,
     });
     res.json(listing);

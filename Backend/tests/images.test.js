@@ -155,8 +155,9 @@ describe("listing photos", () => {
         assert.equal((await create(FIELDS, Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]))).status, 413);
         assert.equal((await create({ ...FIELDS, price: "free" }, PNG)).status, 400);
         const { body: listing } = await call("POST", "/api/seller/listings", { body: FIELDS });
+        // Administrator accounts cannot use seller routes at all.
         const admin = await call("PATCH", `/api/seller/listings/${listing.id}`, { auth: adminToken, body: form({}, PNG) });
-        assert.equal(admin.status, 404);
+        assert.equal(admin.status, 403);
         assert.equal(uploads, count);
     });
 
