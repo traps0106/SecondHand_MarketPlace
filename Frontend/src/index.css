@@ -884,6 +884,9 @@ h2, .card-title, .part-card-title, .order-summary-title { font-family: "Fraunces
   border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(16, 39, 22, 0.25);
   padding: 1.5rem; width: min(440px, calc(100vw - 2rem)); background: var(--white); color: var(--black);
 }
+/* The global reset (* { margin: 0 }) removes the browser's own centring of
+   modal dialogs; put it back so dialogs sit in the middle of the screen. */
+.confirm-dialog { margin: auto; max-height: calc(100vh - 2rem); overflow-y: auto; }
 .confirm-dialog::backdrop { background: rgba(16, 39, 22, 0.45); }
 .confirm-dialog[open] { animation: dialog-in 0.15s ease-out; }
 @keyframes dialog-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
