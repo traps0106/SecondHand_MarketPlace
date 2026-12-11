@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { deleteUser, listUsers, updateUser } from '../../api/admin';
 import useAutoRefresh from '../../hooks/useAutoRefresh';
+import { Rating } from '../../components/Rating';
 
 const formatDate = (value) =>
     value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
@@ -163,7 +164,8 @@ export default function UserManagement() {
                                                 <button type="button" className="text-button" onClick={(e) => { e.stopPropagation(); select(user); }}
                                                     aria-pressed={user.id === selectedId} style={{ fontWeight: 700, padding: 0 }}>
                                                     {user.name}
-                                                </button>
+                                                </button>{' '}
+                                                <Rating rating={user.rating} />
                                                 <div className="user-detail">{user.email}</div>
                                             </td>
                                             <td>{typeLabel(user)}</td>
@@ -189,6 +191,8 @@ export default function UserManagement() {
                             <p className="card-subtitle" style={{ marginBottom: '0.75rem' }}>{selected.email}</p>
                             <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '0.35rem 1rem', margin: '0 0 1rem' }}>
                                 <dt>Account type</dt><dd style={{ margin: 0 }}>{typeLabel(selected)}</dd>
+                                {selected.rating && <><dt>Seller rating</dt><dd style={{ margin: 0 }}><Rating rating={selected.rating} showEmpty /></dd></>}
+                                {selected.phone && <><dt>Mobile</dt><dd style={{ margin: 0 }}>{selected.phone}</dd></>}
                                 <dt>Status</dt><dd style={{ margin: 0 }}>{statusLabel(selected)}</dd>
                                 <dt>Joined</dt><dd style={{ margin: 0 }}>{formatDate(selected.createdAt)}</dd>
                             </dl>

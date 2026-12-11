@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Decimal128 } from "mongodb";
 import { getClient, getDB } from "../config/db.js";
+import { findReviewsForOrders } from "./reviews.js";
+import { ratingOf } from "./users.js";
 
 // Purchases. Stock lives in listings.quantity; orders use the existing `orders`
 // document shape: { buyerId, sellerId, items: [{ listingId, title, quantity, unitPrice }],
@@ -62,18 +64,96 @@ const TRANSACTION_OPTIONS = {
 };
 const TRANSACTION_TIMEOUT_MS = 15_000;
 
+// Simulated fulfilment. There is no real courier, so orders move on by themselves:
+// "pending" becomes "shipped" ORDER_SIM_SHIP_SECONDS after it became pending (when
+// it was placed, or when its PayPal payment was taken), and a
+// shipped order becomes "completed" (delivered) ORDER_SIM_DELIVER_SECONDS after it
+// shipped. A seller can still ship earlier by hand, and the buyer can still cancel
+// while it is pending. Set ORDER_SIMULATION=false to turn it off.
+// Read at call time so tests can change it.
+export function simulationSettings() {
+    const seconds = (name, fallback) => {
+        const n = Number(process.env[name]);
+        return Number.isFinite(n) && n >= 0 ? n : fallback;
+    };
+    return {
+        enabled: process.env.ORDER_SIMULATION !== "false",
+        shipMs: seconds("ORDER_SIM_SHIP_SECONDS", 20) * 1000,
+        deliverMs: seconds("ORDER_SIM_DELIVER_SECONDS", 20) * 1000,
+    };
+}
+
+// When the latest status was reached (orders created before tracking only have createdAt).
+const LAST_AT = { $ifNull: [{ $last: "$statusHistory.at" }, "$createdAt"] };
+const HISTORY = { $ifNull: ["$statusHistory", [{ status: ORDER_STATUS.PENDING, at: "$createdAt" }]] };
+
+// Applies every simulated step that is due for the orders matching `filter`.
+// Each step is stamped with the time it was due, not the time this ran, so the
+// tracking timeline reads the same whenever it is looked at. The updates are
+// conditional on the current status, so a seller's or buyer's own change at the
+// same moment simply wins and the simulation leaves that order alone.
+export async function advanceSimulatedOrders(filter = {}, now = new Date()) {
+    const { enabled, shipMs, deliverMs } = simulationSettings();
+    if (!enabled) return;
+
+    await orders().updateMany(
+        { ...filter, status: ORDER_STATUS.PENDING, $expr: { $lte: [{ $add: [LAST_AT, shipMs] }, now] } },
+        [{
+            $set: {
+                status: ORDER_STATUS.SHIPPED,
+                statusHistory: { $concatArrays: [HISTORY, [{ status: ORDER_STATUS.SHIPPED, at: { $add: [LAST_AT, shipMs] }, simulated: true }]] },
+            },
+        }]
+    );
+    await orders().updateMany(
+        { ...filter, status: ORDER_STATUS.SHIPPED, $expr: { $lte: [{ $add: [LAST_AT, deliverMs] }, now] } },
+        [{
+            $set: {
+                status: ORDER_STATUS.COMPLETED,
+                statusHistory: { $concatArrays: [HISTORY, [{ status: ORDER_STATUS.COMPLETED, at: { $add: [LAST_AT, deliverMs] }, simulated: true }]] },
+            },
+        }]
+    );
+}
+
+// When the simulation will move this order on next, or null if it will not.
+function nextSimulatedStep(doc) {
+    const { enabled, shipMs, deliverMs } = simulationSettings();
+    if (!enabled) return null;
+    const history = doc.statusHistory ?? [];
+    const since = history.length ? history[history.length - 1].at : doc.createdAt; // when the current status began
+    if (doc.status === ORDER_STATUS.PENDING) {
+        return { status: ORDER_STATUS.SHIPPED, at: new Date(since.getTime() + shipMs) };
+    }
+    if (doc.status === ORDER_STATUS.SHIPPED) {
+        return { status: ORDER_STATUS.COMPLETED, at: new Date(since.getTime() + deliverMs) };
+    }
+    return null;
+}
+
 const toMilli = (decimal) => Math.round(Number(decimal.toString()) * 1000);
 const fromMilli = (milli) => Decimal128.fromString((milli / 1000).toFixed(3));
 
-// `names` maps user id -> display name (never email) for buyer / seller.
-export function toOrder(doc, names = new Map()) {
-    const nameOf = (id) => (id ? names.get(id.toString()) ?? null : null);
+// `people` maps user id -> { name, email, phone, role, rating } for buyer / seller.
+// `viewerId` is who will see it: only the order's buyer gets the seller's
+// contact details (to get in touch); nobody else gets any email address.
+export function toOrder(doc, people = new Map(), reviews = new Map(), viewerId = null) {
+    const person = (id) => (id ? people.get(id.toString()) ?? null : null);
+    const buyer = person(doc.buyerId);
+    const seller = person(doc.sellerId);
     return {
         id: doc._id.toString(),
         buyerId: doc.buyerId.toString(),
-        buyer: nameOf(doc.buyerId),
+        buyer: buyer?.name ?? null,
+        buyerRating: ratingOf(buyer),
         sellerId: doc.sellerId?.toString() ?? null,
-        seller: nameOf(doc.sellerId),
+        seller: seller?.name ?? null,
+        sellerRating: ratingOf(seller),
+        sellerContact: seller && viewerId && doc.buyerId.equals(viewerId)
+            ? { email: seller.email, phone: seller.phone ?? null }
+            : null,
+        // The buyer's rating of the seller for this order, once given.
+        review: reviews.get(doc._id.toString()) ?? null,
         items: doc.items.map((item) => ({
             listingId: item.listingId.toString(),
             title: item.title,
@@ -89,6 +169,8 @@ export function toOrder(doc, names = new Map()) {
             status: h.status,
             at: h.at,
         })),
+        // Simulated fulfilment: what happens next, and when (null once finished).
+        nextStep: nextSimulatedStep(doc),
         createdAt: doc.createdAt,
     };
 }
@@ -107,18 +189,23 @@ const toPayment = (p) => ({
     refundedAt: p.refundedAt ?? null,
 });
 
-// Turns order documents into API orders, adding buyer and seller names.
-async function withNames(docs) {
+// Turns order documents into API orders, adding buyer and seller details and reviews.
+async function withNames(docs, viewerId) {
     const ids = new Map();
     for (const d of docs) {
         ids.set(d.buyerId.toString(), d.buyerId);
         if (d.sellerId) ids.set(d.sellerId.toString(), d.sellerId);
     }
-    const users = ids.size
-        ? await getDB().collection("users").find({ _id: { $in: [...ids.values()] } }, { projection: { name: 1 } }).toArray()
-        : [];
-    const names = new Map(users.map((u) => [u._id.toString(), u.name]));
-    return docs.map((d) => toOrder(d, names));
+    const [users, reviews] = await Promise.all([
+        ids.size
+            ? getDB().collection("users")
+                .find({ _id: { $in: [...ids.values()] } }, { projection: { name: 1, email: 1, phone: 1, role: 1, rating: 1 } })
+                .toArray()
+            : [],
+        findReviewsForOrders(docs.filter((d) => d.status === ORDER_STATUS.COMPLETED).map((d) => d._id)),
+    ]);
+    const people = new Map(users.map((u) => [u._id.toString(), u]));
+    return docs.map((d) => toOrder(d, people, reviews, viewerId));
 }
 
 // Buys `lines` ([{ listingId: ObjectId, quantity }], one line per listing) for
@@ -207,20 +294,22 @@ export async function placeOrder(buyerId, lines, { payment } = {}) {
             return docs;
         }, { ...TRANSACTION_OPTIONS, timeoutMS: TRANSACTION_TIMEOUT_MS });
 
-        return withNames(created);
+        return withNames(created, buyerId);
     } finally {
         await session.endSession();
     }
 }
 
 export async function findOrdersByBuyer(buyerId) {
+    await advanceSimulatedOrders({ buyerId });
     const docs = await orders().find({ buyerId }).sort({ createdAt: -1 }).toArray();
-    return withNames(docs);
+    return withNames(docs, buyerId);
 }
 
 // Orders for this seller's parts, newest first. Checkouts that were never paid
 // (still awaiting, abandoned or expired) are not the seller's business.
 export async function findOrdersBySeller(sellerId) {
+    await advanceSimulatedOrders({ sellerId });
     const docs = await orders()
         .find({
             sellerId,
@@ -229,16 +318,17 @@ export async function findOrdersBySeller(sellerId) {
         })
         .sort({ createdAt: -1 })
         .toArray();
-    return withNames(docs);
+    return withNames(docs, sellerId);
 }
 
 // One order, visible only to its buyer or its seller (anyone else gets null, i.e. 404).
 export async function findOrderForParty(userId, _id) {
+    await advanceSimulatedOrders({ _id });
     const doc = await orders().findOne({
         _id,
         $or: [{ buyerId: userId }, { sellerId: userId, status: { $ne: ORDER_STATUS.AWAITING_PAYMENT } }],
     });
-    return doc ? (await withNames([doc]))[0] : null;
+    return doc ? (await withNames([doc], userId))[0] : null;
 }
 
 // Moves an order to `next` when the caller (buyer or seller of that order) may
@@ -248,6 +338,8 @@ export async function findOrderForParty(userId, _id) {
 // `refund` ({ refundId }) records a PayPal refund made for a paid order that is
 // being cancelled; cancelling an unpaid checkout marks its payment abandoned.
 export async function changeOrderStatus(userId, _id, next, { refund } = {}) {
+    // Catch up first, so a buyer cannot cancel an order the courier already has.
+    await advanceSimulatedOrders({ _id });
     const session = getClient().startSession();
     try {
         await session.withTransaction(async () => {
@@ -391,7 +483,7 @@ export async function releaseExpiredCheckouts(now = new Date()) {
     return released;
 }
 
-export const ordersApi = (docs) => withNames(docs);
+export const ordersApi = (docs, viewerId) => withNames(docs, viewerId);
 
 // An index with the same keys may already exist under another name (e.g.
 // "buyer_order_history"); MongoDB reports that as code 85/86, which means the

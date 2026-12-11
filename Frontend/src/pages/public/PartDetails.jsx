@@ -5,6 +5,7 @@ import { getPart } from '../../api/parts';
 import { getCurrentUser, isAdmin, isSignedIn } from '../../auth';
 import { addToCart } from '../../api/cart';
 import SaveButton from '../../components/SaveButton';
+import { SellerCard } from '../../components/Rating';
 import NotFound from './NotFound';
 import BackButton from '../../components/BackButton';
 import useMeta from '../../hooks/useMeta';
@@ -52,7 +53,7 @@ export default function PartDetails() {
 
             <div className="details-grid">
                 {part.imageUrl
-                    ? <img className="photo-placeholder photo-large part-photo" src={part.imageUrl} alt={part.name} />
+                    ? <img className="photo-placeholder photo-large part-photo" src={part.imageUrl} alt={part.name} width="600" height="320" fetchPriority="high" />
                     : <div className="photo-placeholder photo-large" aria-hidden="true">Part photo</div>}
 
                 <div>
@@ -61,7 +62,7 @@ export default function PartDetails() {
                         {yearRange(part)} · {part.make} {part.model} · Part no. {part.partNumber ?? part.id}
                     </p>
                     <p className="listing-meta">
-                        <span className="tag">{part.condition}</span> {outOfStock ? 'Out of stock' : `${part.stock} in stock`}
+                        <span className="tag">{part.condition}</span> {outOfStock ? 'Sold' : `${part.stock} in stock`}
                     </p>
                     <p className="price-large">{formatBHD(part.price)}</p>
 
@@ -98,7 +99,7 @@ export default function PartDetails() {
                                 +
                             </button>
                         </div>
-                        <p className="listing-meta" id="quantity-hint">{outOfStock ? 'Currently unavailable' : `Maximum ${max} available`}</p>
+                        <p className="listing-meta" id="quantity-hint">{outOfStock ? 'Sold out' : `Maximum ${max} available`}</p>
                     </div>
                     )}
 
@@ -109,6 +110,9 @@ export default function PartDetails() {
                     ) : (
                     <>
                     {isOwn && <div className="banner" role="status">This is your own listing, so you can't buy it.</div>}
+                    {outOfStock && !isOwn && (
+                        <div className="banner" role="status">Sold: someone has already bought this part, so it can't be ordered.</div>
+                    )}
 
                     {cartMsg && (
                         <div className={`banner ${cartMsg.ok ? 'banner-success' : ''}`} role="status">
@@ -138,12 +142,11 @@ export default function PartDetails() {
                             : 'Simulated order only — no real payment is taken. Stock is checked when you place the order.'}
                     </p>
 
-                    <section className="card" aria-labelledby="seller-info-title">
-                        <h3 className="card-title" id="seller-info-title">Seller: {part.seller}</h3>
+                    <SellerCard sellerId={part.sellerId} fallbackName={part.seller}>
                         <p className="summary-line">Condition: {part.condition}</p>
                         <p className="summary-line">Fits: {yearRange(part)} {part.make} {part.model}</p>
                         <p className="summary-line">Listed: {formatDate(part.listed)}</p>
-                    </section>
+                    </SellerCard>
                 </div>
             </div>
         </div>

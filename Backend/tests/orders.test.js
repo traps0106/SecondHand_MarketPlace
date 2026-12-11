@@ -10,9 +10,11 @@ dotenv.config({ quiet: true });
 const TEST_DB = `${process.env.DB_NAME || "marketplace"}_test`;
 process.env.DB_NAME = TEST_DB;
 process.env.JWT_SECRET = "test-secret-test-secret-test-secret-123456";
+process.env.PAYPAL_CLIENT_ID = ""; // these tests use the simulated order flow, whatever .env says
 process.env.MFA_ENCRYPTION_KEY = "0".repeat(64); // test-only key
 process.env.RATE_LIMIT_DISABLED = "true";
 process.env.BCRYPT_ROUNDS = "4";
+process.env.ORDER_SIMULATION = "false"; // orders stay where the test puts them
 
 const { default: app } = await import("../app.js");
 const { connectDB, getClient, getDB } = await import("../config/db.js");
@@ -232,5 +234,96 @@ describe("7. rollback", () => {
         // ...and once the failure is gone the same purchase works.
         assert.equal((await buy(buyers[0], id, 2)).status, 201);
         assert.equal(await stockOf(id), 1);
+    });
+});
+
+describe("8. a sold part is gone everywhere", () => {
+    test("buying the last unit removes it from the catalogue; other carts see it as out of stock; cancelling brings it back", async () => {
+        const id = await addListing(1);
+        const [first, second] = buyers;
+        const inCatalogue = async () => (await call("GET", "/api/parts")).body.some((p) => p.id === id.toString());
+
+        assert.ok(await inCatalogue());
+        assert.equal((await call("POST", "/api/cart/items", { token: second.token, body: { listingId: id.toString(), qty: 1 } })).status, 201);
+
+        const placed = await buy(first, id);
+        assert.equal(placed.status, 201);
+        assert.equal(await inCatalogue(), false, "a sold-out part must leave the catalogue");
+
+        const detail = await call("GET", `/api/parts/${id}`);
+        assert.equal(detail.body.stock, 0);
+        const cart = await call("GET", "/api/cart", { token: second.token });
+        assert.equal(cart.body.items[0].stockIssue, "out_of_stock");
+        assert.equal((await call("POST", "/api/cart/items", { token: buyers[2].token, body: { listingId: id.toString() } })).status, 409);
+        assert.equal((await buy(second, id)).status, 409);
+
+        const cancel = await call("PATCH", `/api/orders/${placed.body.id}/status`, { token: first.token, body: { status: "cancelled" } });
+        assert.equal(cancel.status, 200);
+        assert.ok(await inCatalogue(), "a cancelled order puts the part back on sale");
+        await call("DELETE", "/api/cart", { token: second.token });
+    });
+});
+
+describe("9. simulated fulfilment", () => {
+    const withSimulation = async (ship, deliver, fn) => {
+        Object.assign(process.env, { ORDER_SIMULATION: "true", ORDER_SIM_SHIP_SECONDS: String(ship), ORDER_SIM_DELIVER_SECONDS: String(deliver) });
+        try {
+            await fn();
+        } finally {
+            process.env.ORDER_SIMULATION = "false";
+        }
+    };
+
+    test("a new order is pending and says when it will ship", async () => {
+        await withSimulation(60, 60, async () => {
+            const res = await buy(buyers[3], await addListing(2));
+            assert.equal(res.status, 201);
+            assert.equal(res.body.status, "pending");
+            assert.equal(res.body.nextStep.status, "shipped");
+            const due = new Date(res.body.nextStep.at).getTime() - new Date(res.body.createdAt).getTime();
+            assert.equal(due, 60_000);
+        });
+    });
+
+    test("orders move to shipped and then completed on their own, stamped with when each step was due", async () => {
+        const res = await buy(buyers[4], await addListing(2));
+        const created = new Date(res.body.createdAt).getTime();
+        // Pretend the order was placed 30 seconds ago.
+        await orders().updateOne({ _id: new ObjectId(res.body.id) }, {
+            $set: { createdAt: new Date(created - 30_000), "statusHistory.0.at": new Date(created - 30_000) },
+        });
+
+        await withSimulation(10, 10, async () => {
+            const mine = await call("GET", `/api/orders/${res.body.id}`, { token: buyers[4].token });
+            assert.equal(mine.body.status, "completed");
+            assert.deepEqual(mine.body.history.map((h) => h.status), ["pending", "shipped", "completed"]);
+            const at = mine.body.history.map((h) => new Date(h.at).getTime());
+            assert.equal(at[1] - at[0], 10_000);
+            assert.equal(at[2] - at[1], 10_000);
+            assert.equal(mine.body.nextStep, null);
+
+            // The seller sees the same thing.
+            const sold = await call("GET", "/api/orders/sold", { token: buyers.seller.token });
+            assert.equal(sold.body.items.find((o) => o.id === res.body.id).status, "completed");
+        });
+    });
+
+    test("an order the courier already has can no longer be cancelled", async () => {
+        const res = await buy(buyers[5], await addListing(2));
+        await withSimulation(0, 3600, async () => {
+            const cancel = await call("PATCH", `/api/orders/${res.body.id}/status`, { token: buyers[5].token, body: { status: "cancelled" } });
+            assert.equal(cancel.status, 409);
+            const now = await call("GET", `/api/orders/${res.body.id}`, { token: buyers[5].token });
+            assert.equal(now.body.status, "shipped");
+        });
+    });
+
+    test("cancelled orders are left alone", async () => {
+        const res = await buy(buyers[6], await addListing(2));
+        await call("PATCH", `/api/orders/${res.body.id}/status`, { token: buyers[6].token, body: { status: "cancelled" } });
+        await withSimulation(0, 0, async () => {
+            const now = await call("GET", `/api/orders/${res.body.id}`, { token: buyers[6].token });
+            assert.equal(now.body.status, "cancelled");
+        });
     });
 });

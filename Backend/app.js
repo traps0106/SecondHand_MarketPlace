@@ -1,4 +1,5 @@
 import express from "express";
+import compression from "compression";
 import cors from "cors";
 import dotenv from "dotenv";
 import helmet from "helmet";
@@ -11,6 +12,7 @@ import metaRoutes from "./routes/meta.js";
 import orderRoutes from "./routes/orders.js";
 import partRoutes from "./routes/parts.js";
 import sellerListingRoutes from "./routes/sellerListings.js";
+import sellerRoutes from "./routes/sellers.js";
 import sessionRoutes from "./routes/session.js";
 import wishlistRoutes from "./routes/wishlist.js";
 import { ImageUploadError } from "./services/imgbb.js";
@@ -31,6 +33,8 @@ app.disable("x-powered-by");
 
 // Security headers (HSTS, no MIME sniffing, no framing, a strict CSP for API responses).
 app.use(helmet());
+// gzip/brotli-sized JSON: the catalogue and order lists shrink to a fraction on the wire.
+app.use(compression());
 app.use(cors({ origin: process.env.CLIENT_ORIGIN || "http://localhost:5173" }));
 app.use(express.json({ limit: "100kb" }));
 
@@ -49,6 +53,7 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/checkout", checkoutRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/seller/listings", sellerListingRoutes);
+app.use("/api/sellers", sellerRoutes);
 
 app.use((req, res) => {
     res.status(404).json({ error: "Route not found" });

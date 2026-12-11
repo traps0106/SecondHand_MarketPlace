@@ -14,6 +14,7 @@ import {
 } from "../repositories/orders.js";
 import { getPayPalConfig } from "../config/payments.js";
 import { PaymentError, refundPayPalCapture } from "../services/paypal.js";
+import { COMMENT_MAX, RATING_MAX, RATING_MIN, ReviewError, reviewOrder } from "../repositories/reviews.js";
 import { toObjectId } from "../utils/listings.js";
 import { parseLines } from "../utils/orderLines.js";
 
@@ -98,6 +99,27 @@ router.patch("/:id/status", async (req, res) => {
         }
         throw err;
     }
+});
+
+// POST /api/orders/:id/review  { rating: 1-5, comment? }
+// Only the buyer, only once, and only after the order is completed.
+// 201 order (with its review) | 400 | 404 | 409 not completed / already reviewed
+router.post("/:id/review", async (req, res) => {
+    const rating = req.body?.rating;
+    const rawComment = req.body?.comment ?? "";
+    if (!Number.isInteger(rating) || rating < RATING_MIN || rating > RATING_MAX) {
+        return res.status(400).json({ error: `rating must be a whole number from ${RATING_MIN} to ${RATING_MAX}` });
+    }
+    if (typeof rawComment !== "string" || rawComment.trim().length > COMMENT_MAX) {
+        return res.status(400).json({ error: `comment must be text of at most ${COMMENT_MAX} characters` });
+    }
+    try {
+        await reviewOrder(req.user._id, req.orderId, { rating, comment: rawComment.trim() });
+    } catch (err) {
+        if (err instanceof ReviewError) return res.status(err.status).json({ error: err.message });
+        throw err;
+    }
+    res.status(201).json(await findOrderForParty(req.user._id, req.orderId));
 });
 
 export default router;

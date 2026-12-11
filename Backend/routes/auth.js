@@ -54,6 +54,20 @@ function validateName(raw) {
     return { value: raw.trim() };
 }
 
+// Optional mobile number, shown to buyers so they can contact a seller.
+// undefined = not sent (leave as is); "" or null = remove it.
+function validatePhone(raw) {
+    if (raw === undefined) return {};
+    if (raw === null || (typeof raw === "string" && !raw.trim())) return { value: null };
+    if (typeof raw !== "string") return { error: "Enter a valid mobile number" };
+    const phone = raw.trim().replace(/\s+/g, " ");
+    const digits = phone.replace(/\D/g, "").length;
+    if (!/^\+?[0-9 ()-]+$/.test(phone) || digits < 7 || digits > 15) {
+        return { error: "Enter a valid mobile number, e.g. +973 3312 3456" };
+    }
+    return { value: phone };
+}
+
 function validateEmail(raw) {
     const email = typeof raw === "string" ? raw.trim().toLowerCase() : "";
     if (!email || email.length > 254 || !EMAIL_PATTERN.test(email)) return { error: "Enter a valid email address" };
@@ -75,6 +89,9 @@ router.post("/register", registerLimiter, async (req, res) => {
     const passwordError = validatePassword(body.password);
     if (passwordError) errors.password = passwordError;
 
+    const phone = validatePhone(body.phone);
+    if (phone.error) errors.phone = phone.error;
+
     const accountType = body.accountType ?? ACCOUNT_TYPES.BUYER;
     if (!Object.values(ACCOUNT_TYPES).includes(accountType)) {
         errors.accountType = `Must be one of: ${Object.values(ACCOUNT_TYPES).join(", ")}`;
@@ -94,6 +111,7 @@ router.post("/register", registerLimiter, async (req, res) => {
             email: email.value,
             passwordHash: await hashPassword(body.password),
             accountType,
+            phone: phone.value ?? null,
         });
         res.status(201).json(user);
     } catch (error) {
@@ -211,12 +229,26 @@ router.get("/me", requireUser, (req, res) => {
     res.json(user);
 });
 
-// PATCH /api/auth/me  { name }  — the only self-editable field. Role, status and
-// account type cannot be changed here (or by anyone but an admin).
+// PATCH /api/auth/me  { name?, phone? }  — the only self-editable fields. Role,
+// status and account type cannot be changed here (or by anyone but an admin).
 router.patch("/me", requireUser, async (req, res) => {
-    const name = validateName(req.body?.name);
-    if (name.error) return res.status(400).json({ error: "Some fields are invalid", details: { name: name.error } });
-    res.json(await updateUser(req.user._id, { name: name.value }));
+    const body = req.body ?? {};
+    if (body.name === undefined && body.phone === undefined) {
+        return res.status(400).json({ error: "Nothing to change", details: { name: "Name is required" } });
+    }
+    const errors = {};
+    const changes = {};
+    if (body.name !== undefined) {
+        const name = validateName(body.name);
+        if (name.error) errors.name = name.error;
+        else changes.name = name.value;
+    }
+    const phone = validatePhone(body.phone);
+    if (phone.error) errors.phone = phone.error;
+    else if (phone.value !== undefined) changes.phone = phone.value;
+
+    if (Object.keys(errors).length) return res.status(400).json({ error: "Some fields are invalid", details: errors });
+    res.json(await updateUser(req.user._id, changes));
 });
 
 // PATCH /api/auth/me/password  { currentPassword, newPassword }

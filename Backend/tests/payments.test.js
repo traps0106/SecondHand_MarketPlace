@@ -227,6 +227,25 @@ describe("paying", () => {
     });
 });
 
+describe("simulated delivery after payment", () => {
+    test("the courier counts from when the order was paid, not from when checkout started", async () => {
+        const res = await buy(s.buyerToken, [{ listingId: s.listing2, quantity: 1 }]);
+        // Paying took a minute, far longer than the courier's ship delay.
+        await getDB().collection("orders").updateMany(
+            { "payment.checkoutId": res.body.checkoutId },
+            { $set: { createdAt: new Date(Date.now() - 60_000), "statusHistory.0.at": new Date(Date.now() - 60_000) } }
+        );
+        const paid = await call("POST", `/api/checkout/${res.body.checkoutId}/capture`, { token: s.buyerToken });
+        const [order] = paid.body.orders;
+        assert.equal(order.status, "pending"); // not shipped the instant it was paid
+        assert.equal(order.nextStep.status, "shipped");
+        assert.ok(new Date(order.nextStep.at) > new Date(order.payment.capturedAt));
+
+        const view = await call("GET", `/api/orders/${order.id}`, { token: s.buyerToken });
+        assert.equal(view.body.status, "pending");
+    });
+});
+
 describe("not paying", () => {
     test("cancelling at PayPal releases the stock and closes the checkout", async () => {
         const startStock = await stock(s.listing);

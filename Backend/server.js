@@ -8,6 +8,7 @@ import { ensureUserIndexes } from "./repositories/users.js";
 import { ensureOrderIndexes, releaseExpiredCheckouts } from "./repositories/orders.js";
 import { ensurePasswordResetIndexes } from "./repositories/passwordResets.js";
 import { ensureWishlistIndexes } from "./repositories/wishlist.js";
+import { ensureReviewIndexes } from "./repositories/reviews.js";
 import { ensureSellerListingIndexes } from "./repositories/sellerListings.js";
 
 dotenv.config();
@@ -25,6 +26,7 @@ async function startServer() {
         await ensureSellerListingIndexes();
         await ensureOrderIndexes();
         await ensureWishlistIndexes();
+        await ensureReviewIndexes();
         await ensurePasswordResetIndexes();
         await ensureUserIndexes();
         await ensureAdminInviteIndexes();

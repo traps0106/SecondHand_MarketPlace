@@ -1,11 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getCurrentUser } from '../../auth';
 import { listMyListings } from '../../api/seller';
 import { listMyOrders, listSoldOrders } from '../../api/orders';
 import useMeta from '../../hooks/useMeta';
 import OrderRow from '../../components/OrderRow';
-import { formatAmount } from '../../utils/format';
+import useOrderUpdates from '../../hooks/useOrderUpdates';
+import { getSeller } from '../../api/sellers';
+import { Rating } from '../../components/Rating';
+import ListingStatus from '../../components/ListingStatus';
+import { formatAmount, isSoldOut } from '../../utils/format';
 
 // Account dashboard. Sellers also see their listings and received orders.
 export default function AccountOverview() {
@@ -15,13 +19,21 @@ export default function AccountOverview() {
     const [sold, setSold] = useState(null);
     const [bought, setBought] = useState(null);
     const [error, setError] = useState('');
+    const [rating, setRating] = useState(null);
 
-    useEffect(() => {
+    const loadOrders = useCallback(() => {
         const fail = (e) => setError(e.message);
         listMyOrders().then((r) => setBought(r.items)).catch(fail);
-        listMyListings().then((r) => setListings(r.items)).catch(fail);
         listSoldOrders().then((r) => setSold(r.items)).catch(fail);
     }, []);
+
+    useEffect(() => {
+        listMyListings().then((r) => setListings(r.items)).catch((e) => setError(e.message));
+        if (user?.id) getSeller(user.id).then((s) => setRating(s.rating)).catch(() => {});
+        loadOrders();
+    }, [loadOrders, user?.id]);
+    const allOrders = useMemo(() => [...(bought ?? []), ...(sold ?? [])], [bought, sold]);
+    useOrderUpdates(allOrders, loadOrders);
 
     const stat = (label, value) => (
         <div className="card" style={{ flex: 1, minWidth: '9rem' }}>
@@ -34,7 +46,7 @@ export default function AccountOverview() {
         <div>
             <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                    <h2 className="card-title">{user?.name}</h2>
+                    <h2 className="card-title">{user?.name} <Rating rating={rating} showEmpty /></h2>
                     <p className="card-subtitle" style={{ margin: 0 }}>
                         {user?.email}
                     </p>
@@ -49,7 +61,8 @@ export default function AccountOverview() {
             <>
                     <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                         {stat('Listings', listings?.length)}
-                        {stat('Active', listings?.filter((l) => l.status === 'active').length)}
+                        {stat('Active', listings?.filter((l) => l.status === 'active' && !isSoldOut(l)).length)}
+                        {stat('Sold', listings?.filter(isSoldOut).length)}
                         {stat('In review', listings?.filter((l) => l.status === 'pending').length)}
                         {stat('Orders to ship', sold?.filter((o) => o.status === 'pending').length)}
                     </div>
@@ -72,7 +85,7 @@ export default function AccountOverview() {
                                             </td>
                                             <td>{formatAmount(item.price)}</td>
                                             <td>{item.quantity}</td>
-                                            <td><span className="status-badge">{statusLabel(item.status)}</span></td>
+                                            <td><ListingStatus listing={item} statusLabel={statusLabel} /></td>
                                             <td><Link to={`/account/listings/${item.id}/edit`} className="text-link" aria-label={`Edit ${item.name}`}>Edit</Link></td>
                                         </tr>
                                     ))}

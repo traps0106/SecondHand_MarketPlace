@@ -3,6 +3,20 @@ import { findUserById, toPublicUser } from "../repositories/users.js";
 import { verifyToken } from "../utils/auth.js";
 import { toObjectId } from "../utils/listings.js";
 
+// For public routes that show more to signed-in users: sets req.user when a
+// valid token for an active account is sent, and otherwise just carries on
+// as an anonymous request (never 401).
+export async function optionalUser(req, res, next) {
+    const [scheme, token] = (req.get("authorization") ?? "").split(" ");
+    const _id = scheme?.toLowerCase() === "bearer" && token ? toObjectId(verifyToken(token)?.sub) : null;
+    const user = _id ? await findUserById(_id) : null;
+    if (user) {
+        const publicUser = toPublicUser(user);
+        if (publicUser.status !== USER_STATUS.SUSPENDED) req.user = { _id: user._id, ...publicUser };
+    }
+    next();
+}
+
 // Authenticates the request from "Authorization: Bearer <jwt>" and sets
 // req.user = { _id, id, name, email, role, accountType, status, isRoot }
 // and req.auth = the verified token payload (sub, amr, iat, exp).

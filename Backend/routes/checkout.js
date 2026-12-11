@@ -55,7 +55,7 @@ const toMilli = (bhd) => Math.round(bhd * 1000);
 
 // Sends the checkout's orders back with the totals the page shows.
 async function summary(res, status, docs, extra = {}) {
-    const orders = await ordersApi(docs);
+    const orders = await ordersApi(docs, docs[0].buyerId);
     const totalBhd = orders.reduce((n, o) => n + toMilli(o.totalAmount), 0) / 1000;
     const cents = docs.reduce((n, d) => n + Math.round(Number(d.payment?.amountUsd ?? 0) * 100), 0);
     res.status(status).json({
