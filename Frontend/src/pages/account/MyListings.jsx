@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { deleteListing, listMyListings } from '../../api/seller';
 import useMeta from '../../hooks/useMeta';
-import { formatAmount } from '../../utils/format';
+import { formatAmount, isSoldOut } from '../../utils/format';
 import ListingStatus from '../../components/ListingStatus';
 
 const NOTICES = {
@@ -135,10 +135,18 @@ export default function MyListings() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {listings.map((item) => (
-                                        <tr key={item.id} className="clickable-row" tabIndex={0} aria-label={`Edit ${item.name}`}
-                                            onClick={() => navigate(`/account/listings/${item.id}/edit`)}
-                                            onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); navigate(`/account/listings/${item.id}/edit`); } }}>
+                                    {listings.map((item) => {
+                                        // A sold part is final: no edit link, and the row is not clickable.
+                                        const sold = isSoldOut(item);
+                                        const rowProps = sold ? {} : {
+                                            className: 'clickable-row',
+                                            tabIndex: 0,
+                                            'aria-label': `Edit ${item.name}`,
+                                            onClick: () => navigate(`/account/listings/${item.id}/edit`),
+                                            onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); navigate(`/account/listings/${item.id}/edit`); } },
+                                        };
+                                        return (
+                                        <tr key={item.id} {...rowProps}>
                                             <td>
                                                 <strong>{item.name}</strong>
                                                 <div className="listing-meta">
@@ -158,14 +166,16 @@ export default function MyListings() {
                                                 )}
                                             </td>
                                             <td>
-                                                <button
-                                                    className="listing-action"
-                                                    type="button"
-                                                    onClick={(e) => { e.stopPropagation(); navigate(`/account/listings/${item.id}/edit`); }}
-                                                    aria-label={`Edit ${item.name}`}
-                                                >
-                                                    Edit
-                                                </button>
+                                                {!sold && (
+                                                    <button
+                                                        className="listing-action"
+                                                        type="button"
+                                                        onClick={(e) => { e.stopPropagation(); navigate(`/account/listings/${item.id}/edit`); }}
+                                                        aria-label={`Edit ${item.name}`}
+                                                    >
+                                                        Edit
+                                                    </button>
+                                                )}
                                                 <button
                                                     className="listing-delete"
                                                     type="button"
@@ -176,7 +186,8 @@ export default function MyListings() {
                                                 </button>
                                             </td>
                                         </tr>
-                                    ))}
+                                        );
+                                    })}
                                 </tbody>
                             </table>
                         )}

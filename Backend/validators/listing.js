@@ -54,7 +54,8 @@ const RULES = {
     model: text(LISTING_LIMITS.vehicleFieldMaxLength),
     year: (raw) => integer(LISTING_LIMITS.minYear, new Date().getFullYear() + 1)(raw),
     price,
-    quantity: integer(0, LISTING_LIMITS.maxQuantity),
+    // At least 1: stock only reaches 0 through sales, which marks a listing sold.
+    quantity: integer(1, LISTING_LIMITS.maxQuantity),
     description: text(LISTING_LIMITS.descriptionMaxLength, { required: false }),
     partNumber: text(LISTING_LIMITS.partNumberMaxLength, { required: false }),
 };

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createListing, getMyListing, updateListing } from '../../api/seller';
 import useMeta from '../../hooks/useMeta';
-import { formatAmount, formatBHD } from '../../utils/format';
+import { formatAmount, formatBHD, isSoldOut } from '../../utils/format';
 import BackButton from '../../components/BackButton';
 import { percent, sellerReceives } from '../../utils/fees';
 
@@ -30,7 +30,7 @@ function validate(v, limits, image) {
     }
     if (!v.condition) e.condition = 'Select a condition';
     if (!PRICE_PATTERN.test(v.price) || Number(v.price) <= 0) e.price = 'Enter a price with up to 3 decimal places';
-    if (!/^\d+$/.test(v.quantity)) e.quantity = 'Enter a whole number of 0 or more';
+    if (!/^\d+$/.test(v.quantity) || Number(v.quantity) < 1) e.quantity = 'Enter a whole number of 1 or more';
     return e;
 }
 
@@ -77,6 +77,7 @@ export default function ListingForm({ mode = 'create' }) {
         getMyListing(id)
             .then((listing) => {
                 if (cancelled) return;
+                if (isSoldOut(listing)) return setLoadState('sold');
                 const formValues = toFormValues(listing);
                 setValues(formValues);
                 setOriginal(formValues);
@@ -141,6 +142,15 @@ export default function ListingForm({ mode = 'create' }) {
             <div className="card">
                 <h2 className="card-title">Listing not found</h2>
                 <p>This listing does not exist or belongs to another seller.</p>
+                <Link to="/account/listings" className="btn-secondary btn-link">Back to my listings</Link>
+            </div>
+        );
+    }
+    if (loadState === 'sold') {
+        return (
+            <div className="card">
+                <h2 className="card-title">This part has been sold</h2>
+                <p>Every unit of this listing has been bought, so it can no longer be edited. You can find the sale under Sold items.</p>
                 <Link to="/account/listings" className="btn-secondary btn-link">Back to my listings</Link>
             </div>
         );
@@ -225,7 +235,7 @@ export default function ListingForm({ mode = 'create' }) {
                             : `Up to ${meta.currency.decimals} decimal places · Parts Market keeps a ${percent(meta.sellerCommissionRate ?? 0)} commission on each sale` })}
                     {field('quantity', 'Stock quantity',
                         <input type="text" inputMode="numeric" placeholder="1" {...props('quantity', { hint: true })} />,
-                        { hint: 'Whole number, 0 or more' })}
+                        { hint: 'Whole number, 1 or more' })}
                     {field('partNumber', 'Part number',
                         <input type="text" placeholder="e.g. 27060-0T020" maxLength={limits.partNumberMaxLength} {...props('partNumber', { required: false })} />,
                         { required: false })}
