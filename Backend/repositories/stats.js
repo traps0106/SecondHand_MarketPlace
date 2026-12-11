@@ -56,7 +56,15 @@ export async function getDashboardStats({ days = 30 } = {}) {
         ]).toArray(),
         db.collection("listings").aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]).toArray(),
         db.collection("orders").aggregate([
-            { $group: { _id: "$status", count: { $sum: 1 }, value: { $sum: { $toDouble: "$totalAmount" } } } },
+            {
+                $group: {
+                    _id: "$status",
+                    count: { $sum: 1 },
+                    value: { $sum: { $toDouble: "$totalAmount" } },
+                    fees: { $sum: { $toDouble: { $ifNull: ["$serviceFee", 0] } } },
+                    commissions: { $sum: { $toDouble: { $ifNull: ["$sellerCommission", 0] } } },
+                },
+            },
         ]).toArray(),
         db.collection("orders").aggregate([
             { $match: { createdAt: { $gte: new Date(since.getTime() - DAY_MS) } } },
@@ -65,6 +73,8 @@ export async function getDashboardStats({ days = 30 } = {}) {
                     _id: dayKey("$createdAt"),
                     count: { $sum: 1 },
                     revenue: { $sum: { $cond: [{ $in: ["$status", [ORDER_STATUS.CANCELLED, ORDER_STATUS.AWAITING_PAYMENT]] }, 0, { $toDouble: "$totalAmount" }] } },
+                    fees: { $sum: { $cond: [{ $in: ["$status", [ORDER_STATUS.CANCELLED, ORDER_STATUS.AWAITING_PAYMENT]] }, 0, { $toDouble: { $ifNull: ["$serviceFee", 0] } }] } },
+                    commissions: { $sum: { $cond: [{ $in: ["$status", [ORDER_STATUS.CANCELLED, ORDER_STATUS.AWAITING_PAYMENT]] }, 0, { $toDouble: { $ifNull: ["$sellerCommission", 0] } }] } },
                 },
             },
         ]).toArray(),
@@ -88,12 +98,16 @@ export async function getDashboardStats({ days = 30 } = {}) {
         signups: signupMap[date]?.count ?? 0,
         orders: orderDayMap[date]?.count ?? 0,
         revenue: money(orderDayMap[date]?.revenue ?? 0),
+        fees: money(orderDayMap[date]?.fees ?? 0),
+        commissions: money(orderDayMap[date]?.commissions ?? 0),
+        earnings: money((orderDayMap[date]?.fees ?? 0) + (orderDayMap[date]?.commissions ?? 0)),
     }));
 
     const ordersByStatus = Object.fromEntries(Object.values(ORDER_STATUS).map((s) => [s, orderMap[s]?.count ?? 0]));
-    const lifetimeRevenue = Object.values(ORDER_STATUS)
-        .filter((s) => s !== ORDER_STATUS.CANCELLED && s !== ORDER_STATUS.AWAITING_PAYMENT)
-        .reduce((sum, s) => sum + (orderMap[s]?.value ?? 0), 0);
+    const earning = Object.values(ORDER_STATUS).filter((s) => s !== ORDER_STATUS.CANCELLED && s !== ORDER_STATUS.AWAITING_PAYMENT);
+    const lifetimeRevenue = earning.reduce((sum, s) => sum + (orderMap[s]?.value ?? 0), 0);
+    const lifetimeFees = earning.reduce((sum, s) => sum + (orderMap[s]?.fees ?? 0), 0);
+    const lifetimeCommissions = earning.reduce((sum, s) => sum + (orderMap[s]?.commissions ?? 0), 0);
 
     return {
         generatedAt: new Date(),
@@ -118,6 +132,14 @@ export async function getDashboardStats({ days = 30 } = {}) {
             inPeriod: daily.reduce((sum, d) => sum + d.orders, 0),
             revenueInPeriod: money(daily.reduce((sum, d) => sum + d.revenue, 0)),
             lifetimeRevenue: money(lifetimeRevenue),
+            // The marketplace's own income, on orders that were paid and not cancelled:
+            // buyers' service fees plus sellers' commissions.
+            feesInPeriod: money(daily.reduce((sum, d) => sum + d.fees, 0)),
+            commissionsInPeriod: money(daily.reduce((sum, d) => sum + d.commissions, 0)),
+            earningsInPeriod: money(daily.reduce((sum, d) => sum + d.earnings, 0)),
+            lifetimeFees: money(lifetimeFees),
+            lifetimeCommissions: money(lifetimeCommissions),
+            lifetimeEarnings: money(lifetimeFees + lifetimeCommissions),
         },
         daily,
     };

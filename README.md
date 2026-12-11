@@ -182,6 +182,19 @@ How it works:
 - Without PayPal credentials, the app keeps the earlier simulated "Place order". With them, unpaid orders can't be
   created (`POST /api/orders` answers `409 PAYMENT_REQUIRED`).
 
+### Business model: fees
+Parts Market earns money from both sides of each sale, worked out per seller order and rounded to the fils:
+
+| Who | What | Default | Setting |
+|---|---|---|---|
+| Buyer | **Service fee** added at checkout: Subtotal → Service fee → Total | 5% | `SERVICE_FEE_RATE=0.05` |
+| Seller | **Commission** taken from the sale: Sale → Commission → You earn | 5% | `SELLER_COMMISSION_RATE=0.05` |
+
+Example: parts worth BHD 41.000. The buyer pays 41.000 + 2.050 = **43.050** (through PayPal), the seller earns
+41.000 − 2.050 = **38.950**, and the marketplace keeps **4.100**. Cancelled orders earn nothing: the buyer is refunded in
+full (items and fee). Sellers see their commission on Sold items and a preview on the listing form; only the order's
+seller ever sees its commission. The admin dashboard shows marketplace earnings (fees + commissions) per day.
+
 ### Listing photos
 `POST` and `PATCH` on `/api/seller/listings` accept JSON, or `multipart/form-data` with the same fields plus one
 optional `image` file (JPEG, PNG or WebP, up to 5 MB). The backend validates the request, uploads the file to

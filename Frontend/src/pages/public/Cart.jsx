@@ -5,11 +5,14 @@ import { clearCart, getCart, removeFromCart, setCartQty } from '../../api/cart';
 import { Rating } from '../../components/Rating';
 import BackButton from '../../components/BackButton';
 import PartThumb from '../../components/PartThumb';
+import useMeta from '../../hooks/useMeta';
+import { percent } from '../../utils/fees';
 
 export default function Cart() {
     const [cart, setCart] = useState(null);
     const [error, setError] = useState('');
     const navigate = useNavigate();
+    const { meta } = useMeta();
 
     const run = useCallback(async (action) => {
         try {
@@ -76,12 +79,14 @@ export default function Cart() {
                     ))}
 
                     <section className="card order-total-card" aria-labelledby="cart-total-title">
-                        <h3 className="card-title" id="cart-total-title">Order total</h3>
+                        <h3 className="card-title" id="cart-total-title">Subtotal</h3>
                         <p className="summary-line">{cart.itemCount} {cart.itemCount === 1 ? 'item' : 'items'}</p>
                         <p className="price-large">{formatBHD(cart.total)}</p>
                         {blocked
                             ? <p className="summary-line" role="alert">Remove the out-of-stock parts to continue.</p>
-                            : <p className="listing-meta">You'll review your order and pay on the next page.</p>}
+                            : <p className="listing-meta">
+                                {meta?.serviceFeeRate ? `A ${percent(meta.serviceFeeRate)} service fee is added at checkout, where you review your order and pay.` : "You'll review your order and pay on the next page."}
+                            </p>}
                         <button type="button" className="btn-primary btn-checkout" disabled={blocked} onClick={() => navigate('/checkout')}>
                             Go to checkout
                         </button>

@@ -6,7 +6,14 @@ import {
     LISTING_LIMITS,
     LISTING_STATUS_LABELS,
 } from "../config/referenceData.js";
-import { getBhdToUsdRate, getPaymentHoldMs, getPayPalConfig, PAYMENT_CURRENCY } from "../config/payments.js";
+import {
+    getBhdToUsdRate,
+    getPaymentHoldMs,
+    getPayPalConfig,
+    getSellerCommissionRate,
+    getServiceFeeRate,
+    PAYMENT_CURRENCY,
+} from "../config/payments.js";
 
 // Read-only reference data the UI uses to build forms and filters.
 const router = Router();
@@ -22,6 +29,9 @@ router.get("/", (req, res) => {
         statuses: Object.entries(LISTING_STATUS_LABELS).map(([value, label]) => ({ value, label })),
         currency: CURRENCY,
         limits: { ...LISTING_LIMITS, maxYear: new Date().getFullYear() + 1 },
+        // Shown at checkout and to sellers; the server calculates the actual amounts.
+        serviceFeeRate: getServiceFeeRate(),
+        sellerCommissionRate: getSellerCommissionRate(),
         payments: paypal.enabled
             ? {
                   provider: "paypal",
