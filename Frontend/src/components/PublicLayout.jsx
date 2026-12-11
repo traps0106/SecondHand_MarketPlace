@@ -1,12 +1,13 @@
-import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { isAdmin, isSignedIn, rememberReturnPath, signOut } from '../auth';
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { isAdmin, isSignedIn, rememberReturnPath } from '../auth';
+import SiteHeader from './SiteHeader';
 
 // Pages for buying: administrators are staff accounts and never buy or sell.
-const SHOPPING_ONLY = ['/cart', '/wishlist', '/order-confirmation'];
+const SHOPPING_ONLY = ['/cart', '/order-confirmation'];
 
-// Header + main landmark for public / buyer-facing pages (browse, details, errors).
+// Header + main landmark for public / buyer-facing pages (browse, details, cart).
+// `requireAuth` pages send guests to sign in and bring them back afterwards.
 export default function PublicLayout({ requireAuth = false }) {
-    const navigate = useNavigate();
     const location = useLocation();
     const signedIn = isSignedIn();
     const admin = isAdmin();
@@ -16,44 +17,13 @@ export default function PublicLayout({ requireAuth = false }) {
         return <Navigate to="/login" replace />;
     }
     if (admin && SHOPPING_ONLY.includes(location.pathname)) {
-        return <Navigate to="/browse" replace state={{ adminNotice: true }} />;
+        return <Navigate to="/browse" replace />;
     }
-
-    const handleLogout = () => {
-        signOut();
-        navigate('/login');
-    };
 
     return (
         <div>
             <a href="#main-content" className="skip-link">Skip to main content</a>
-            <header className="app-header public-header">
-                <h1>
-                    <Link to="/browse" className="brand-link">Parts Market<span className="brand-tag">pre-loved car parts</span></Link>
-                </h1>
-                <nav aria-label="Main" className="public-nav">
-                    <Link to="/browse" className="public-nav-link">Browse parts</Link>
-                    {admin ? (
-                        <>
-                            <Link to="/admin/dashboard" className="btn-primary btn-link">Admin portal</Link>
-                            <button type="button" className="btn-secondary" onClick={handleLogout}>Log out</button>
-                        </>
-                    ) : signedIn ? (
-                        <>
-                            <Link to="/cart" className="public-nav-link">Cart</Link>
-                            <Link to="/wishlist" className="public-nav-link">Saved items</Link>
-                            <Link to="/account/overview" className="public-nav-link">My account</Link>
-                            <button type="button" className="btn-secondary" onClick={handleLogout}>Log out</button>
-                        </>
-                    ) : (
-                        <>
-                            <Link to="/cart" className="public-nav-link">Cart</Link>
-                            <Link to="/login" className="public-nav-link">Log in</Link>
-                            <Link to="/register" className="btn-primary btn-link">Create account</Link>
-                        </>
-                    )}
-                </nav>
-            </header>
+            <SiteHeader />
             {admin && (
                 <div className="admin-strip" role="note">
                     You're viewing the marketplace as an administrator. Buying, selling and saving items are turned off for staff accounts.{' '}

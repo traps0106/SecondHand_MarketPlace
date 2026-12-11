@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { isAdmin, isSignedIn } from '../auth';
+import { isAdmin, isSignedIn, rememberReturnPath } from '../auth';
+import { BookmarkIcon } from './Icons';
 import { getWishlistIds, saveItem, unsaveItem } from '../api/wishlist';
 
 // One request per page load for "which parts have I saved", shared by every button.
@@ -26,7 +27,10 @@ export default function SaveButton({ partId, name }) {
     }, [partId]);
 
     const toggle = async () => {
-        if (!isSignedIn()) return navigate('/login');
+        if (!isSignedIn()) {
+            rememberReturnPath(window.location.pathname + window.location.search);
+            return navigate('/login');
+        }
         setBusy(true);
         try {
             const ids = await loadIds();
@@ -57,7 +61,7 @@ export default function SaveButton({ partId, name }) {
             aria-label={`${saved ? 'Remove' : 'Save'} ${name} ${saved ? 'from' : 'to'} saved items`}
             onClick={toggle}
         >
-            {saved ? '♥ Saved' : '♡ Save'}
+            <BookmarkIcon filled={saved} /> {saved ? 'Saved' : 'Save'}
         </button>
     );
 }
