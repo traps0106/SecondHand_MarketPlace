@@ -4,6 +4,7 @@ import { formatBHD, yearRange } from '../../utils/format';
 import { clearCart, getCart, removeFromCart, setCartQty } from '../../api/cart';
 import { placeOrder } from '../../api/orders';
 import BackButton from '../../components/BackButton';
+import PartThumb from '../../components/PartThumb';
 
 export default function Cart() {
     const [cart, setCart] = useState(null);
@@ -58,32 +59,35 @@ export default function Cart() {
             ) : (
                 <>
                     {cart.items.map(({ part, qty, lineTotal, stockIssue }) => (
-                        <section className="card clickable-card" key={part.id} aria-label={part.name}>
-                            <h3 className="card-title">
-                                <Link to={`/parts/${part.id}`} className="card-link">{part.name}</Link>
-                            </h3>
-                            <p className="summary-line">
-                                {yearRange(part)} · {part.make} {part.model} · Seller: {part.seller}
-                            </p>
-                            <p className="summary-line">{formatBHD(part.price)} each · {part.stock} in stock</p>
-                            {stockIssue === 'out_of_stock' && (
-                                <p className="summary-line" role="alert">This part is now out of stock — remove it to continue.</p>
-                            )}
-                            {stockIssue === 'reduced' && (
-                                <p className="summary-line" role="alert">Only {part.stock} left, quantity reduced.</p>
-                            )}
+                        <section className="card clickable-card item-card" key={part.id} aria-label={part.name}>
+                            <div className="item-card-body">
+                                <h3 className="card-title">
+                                    <Link to={`/parts/${part.id}`} className="card-link">{part.name}</Link>
+                                </h3>
+                                <p className="summary-line">
+                                    {yearRange(part)} · {part.make} {part.model} · Seller: {part.seller}
+                                </p>
+                                <p className="summary-line">{formatBHD(part.price)} each · {part.stock} in stock</p>
+                                {stockIssue === 'out_of_stock' && (
+                                    <p className="summary-line" role="alert">This part is now out of stock — remove it to continue.</p>
+                                )}
+                                {stockIssue === 'reduced' && (
+                                    <p className="summary-line" role="alert">Only {part.stock} left, quantity reduced.</p>
+                                )}
 
-                            <div className="stepper">
-                                <button type="button" className="btn-secondary" aria-label={`Decrease quantity of ${part.name}`}
-                                    disabled={qty <= 1} onClick={() => run(() => setCartQty(part.id, qty - 1))}>−</button>
-                                <span className="stepper-input" aria-live="polite">{qty}</span>
-                                <button type="button" className="btn-secondary" aria-label={`Increase quantity of ${part.name}`}
-                                    disabled={qty >= part.stock} onClick={() => run(() => setCartQty(part.id, qty + 1))}>+</button>
+                                <div className="stepper">
+                                    <button type="button" className="btn-secondary" aria-label={`Decrease quantity of ${part.name}`}
+                                        disabled={qty <= 1} onClick={() => run(() => setCartQty(part.id, qty - 1))}>−</button>
+                                    <span className="stepper-input" aria-live="polite">{qty}</span>
+                                    <button type="button" className="btn-secondary" aria-label={`Increase quantity of ${part.name}`}
+                                        disabled={qty >= part.stock} onClick={() => run(() => setCartQty(part.id, qty + 1))}>+</button>
+                                </div>
+                                <p className="summary-line">Subtotal: {formatBHD(lineTotal)}</p>
+                                <button type="button" className="btn-secondary" onClick={() => run(() => removeFromCart(part.id))}>
+                                    Remove
+                                </button>
                             </div>
-                            <p className="summary-line">Subtotal: {formatBHD(lineTotal)}</p>
-                            <button type="button" className="btn-secondary" onClick={() => run(() => removeFromCart(part.id))}>
-                                Remove
-                            </button>
+                            <PartThumb part={part} />
                         </section>
                     ))}
 
