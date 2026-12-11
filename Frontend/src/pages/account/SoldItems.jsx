@@ -43,7 +43,9 @@ export default function SoldItems() {
     const cancelSelected = async () => {
         const ok = await confirm({
             title: `Cancel order ${orderNumber(selected.id)}?`,
-            message: 'The stock goes back on your listing.',
+            message: selected.payment?.status === 'captured'
+                ? `The buyer is refunded USD ${selected.payment.amountUsd} through PayPal, and the stock goes back on your listing.`
+                : 'The stock goes back on your listing.',
             confirmLabel: 'Cancel order',
             cancelLabel: 'Keep order',
             tone: 'danger',

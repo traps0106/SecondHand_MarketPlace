@@ -1,6 +1,6 @@
-import React from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { formatBHD, formatDateTime, orderNumber, orderStatusLabel } from '../../utils/format';
+import { formatBHD, formatDateTime, formatUSD, orderNumber, orderStatusLabel } from '../../utils/format';
+import PaymentLine from '../../components/PaymentLine';
 
 // Shows the order(s) the server just created. Nothing here is computed on the
 // client: totals, status and stock come from the API response.
@@ -13,7 +13,9 @@ export default function OrderConfirmation() {
     return (
         <div>
             <div className="banner banner-success" role="status">
-                ✓ Order placed successfully (simulated)
+                {state.order.amount
+                    ? `✓ Payment received: ${formatUSD(state.order.amount.value)} through PayPal`
+                    : '✓ Order placed successfully (simulated)'}
             </div>
 
             <h2 className="page-heading">
@@ -31,9 +33,8 @@ export default function OrderConfirmation() {
                             {item.title} × {item.quantity} · {formatBHD(item.lineTotal)}
                         </p>
                     ))}
-                    <p className="summary-line">
-                        Total: {formatBHD(order.totalAmount)} (simulated, no payment taken)
-                    </p>
+                    <p className="summary-line">Total: {formatBHD(order.totalAmount)}</p>
+                    <PaymentLine payment={order.payment} />
                     <p className="summary-line">
                         Status: {orderStatusLabel(order.status)} · Placed {formatDateTime(order.createdAt)}
                     </p>

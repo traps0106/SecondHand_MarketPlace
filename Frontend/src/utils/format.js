@@ -9,8 +9,9 @@ export const yearRange = (p) => (p.yearFrom === p.yearTo ? `${p.yearFrom}` : `${
 export const formatDate = (d) =>
     new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
-// Order status as shown to people (the API uses pending | shipped | completed | cancelled).
+// Order status as shown to people (the API uses awaiting_payment | pending | shipped | completed | cancelled).
 export const ORDER_STATUS_LABELS = {
+    awaiting_payment: 'Awaiting payment',
     pending: 'Processing',
     shipped: 'Shipped',
     completed: 'Completed',
@@ -33,3 +34,7 @@ export function passwordProblem(password) {
     if (length > PASSWORD_MAX_LENGTH) return `Use at most ${PASSWORD_MAX_LENGTH} characters`;
     return '';
 }
+
+// PayPal charges in US dollars (BHD isn't supported). `rate` comes from /api/meta.
+export const formatUSD = (n) => `USD ${Number(n).toFixed(2)}`;
+export const bhdToUsd = (bhd, rate) => Math.round(bhd * rate * 100) / 100;

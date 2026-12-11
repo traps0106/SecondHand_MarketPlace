@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { formatBHD, formatDate, yearRange } from '../../utils/format';
 import { getPart } from '../../api/parts';
@@ -8,6 +8,8 @@ import { placeOrder as createOrder } from '../../api/orders';
 import SaveButton from '../../components/SaveButton';
 import NotFound from './NotFound';
 import BackButton from '../../components/BackButton';
+import PayPalCheckout from '../../components/PayPalCheckout';
+import useMeta from '../../hooks/useMeta';
 
 export default function PartDetails() {
     const { id } = useParams();
@@ -17,6 +19,9 @@ export default function PartDetails() {
     const [qty, setQty] = useState(1);
     const [cartMsg, setCartMsg] = useState(null);
     const [ordering, setOrdering] = useState(false);
+    const [buying, setBuying] = useState(false); // PayPal buttons shown for "Buy now"
+    const { meta } = useMeta();
+    const payments = meta?.payments ?? null;
 
     useEffect(() => {
         let cancelled = false;
@@ -130,18 +135,37 @@ export default function PartDetails() {
                     <div className="delete-actions">
                         <button type="button" className="btn-secondary" onClick={addToCartClick} disabled={outOfStock || isOwn}>Add to cart</button>
                         {isSignedIn() ? (
-                            <button type="button" className="btn-primary" onClick={placeOrder} disabled={outOfStock || ordering || isOwn}>{ordering ? 'Placing order…' : 'Place order'}</button>
+                            payments ? (
+                                <button type="button" className="btn-primary" onClick={() => setBuying(true)} disabled={outOfStock || isOwn || buying}>Buy now</button>
+                            ) : (
+                                <button type="button" className="btn-primary" onClick={placeOrder} disabled={outOfStock || ordering || isOwn}>{ordering ? 'Placing order…' : 'Place order'}</button>
+                            )
                         ) : (
                             <Link to="/login" className="btn-primary btn-link">Log in to order</Link>
                         )}
                         <SaveButton partId={part.id} name={part.name} />
                     </div>
 
+                    {payments && buying && !outOfStock && !isOwn && (
+                        <section className="card buy-now" aria-label="Pay with PayPal">
+                            <h3 className="card-title">Pay for {qty} × {part.name}</h3>
+                            <PayPalCheckout payments={payments} totalBhd={Math.round(part.price * qty * 1000) / 1000}
+                                items={[{ listingId: part.id, quantity: qty }]}
+                                onPaid={(result) => navigate('/order-confirmation', {
+                                    state: { order: { orders: result.orders, grandTotal: result.totalBhd, amount: result.amount } },
+                                    replace: true,
+                                })} />
+                            <button type="button" className="btn-secondary" onClick={() => setBuying(false)}>Not now</button>
+                        </section>
+                    )}
+
                     </>
                     )}
 
                     <p className="listing-meta" style={{ margin: '1rem 0' }}>
-                        Simulated order only — no real payment is taken. Stock is checked when you place the order.
+                        {payments
+                            ? 'Paid securely through PayPal. Stock is checked when you pay.'
+                            : 'Simulated order only — no real payment is taken. Stock is checked when you place the order.'}
                     </p>
 
                     <section className="card" aria-labelledby="seller-info-title">

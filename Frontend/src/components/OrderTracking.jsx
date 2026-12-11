@@ -1,8 +1,9 @@
-import React from 'react';
+import PaymentLine from './PaymentLine';
 import { formatBHD, formatDateTime, orderNumber, orderStatusLabel } from '../utils/format';
 
 // Status steps shown in the tracking line, in order. A cancelled order shows its own history instead.
 const STEPS = ['pending', 'shipped', 'completed'];
+const PAID_STEPS = ['awaiting_payment', ...STEPS];
 
 export function StatusBadge({ status }) {
     return <span className={`status-badge ${status === 'cancelled' ? 'status-cancelled' : ''}`}>{orderStatusLabel(status)}</span>;
@@ -12,7 +13,7 @@ export function StatusBadge({ status }) {
 // `children` holds the action buttons (cancel, ship, ...).
 export default function OrderDetail({ order, counterpart, children }) {
     const reached = new Map(order.history.map((h) => [h.status, h.at]));
-    const steps = order.status === 'cancelled' ? order.history.map((h) => h.status) : STEPS;
+    const steps = order.status === 'cancelled' ? order.history.map((h) => h.status) : order.payment ? PAID_STEPS : STEPS;
 
     return (
         <div className="card" aria-live="polite">
@@ -35,7 +36,7 @@ export default function OrderDetail({ order, counterpart, children }) {
                 ))}
             </ol>
 
-            <p className="order-summary-note">Simulated order — no payment is taken.</p>
+            <PaymentLine payment={order.payment} />
             {children}
         </div>
     );
