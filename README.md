@@ -12,7 +12,7 @@ authenticator-app code, and new administrators join only by invitation from the 
 ### Prerequisites
 - [Node.js](https://nodejs.org/) **v20.19 or newer** (v22 LTS recommended). Check with `node -v`.
 - npm (installed with Node.js).
-- Access to the team's MongoDB Atlas cluster.
+- A MongoDB Atlas connection string. A free cluster of your own works, or use the team's if you have access to it.
 
 ### 1. Backend (API)
 ```bash
@@ -54,7 +54,6 @@ administrator: the script refuses to run again, and a unique index in MongoDB en
 If the root administrator loses their phone, replace the authenticator with
 `npm run create-root-admin -- --reset-mfa` (asks for the root password first).
 
-Run the API tests (`npm test`, in `Backend/`): they use a throw-away `<DB_NAME>_test` database and drop it afterwards.
 The database must be a replica set (Atlas is), because accepting an invitation uses a transaction.
 
 ### 2. Frontend
@@ -65,6 +64,15 @@ npm install
 npm run dev            # http://localhost:5173
 ```
 Set `VITE_API_URL` in `Frontend/.env` if the API is not on `http://localhost:5000` (see `Frontend/.env.example`).
+
+### 3. Tests (optional)
+```bash
+cd Backend
+npm test
+```
+The API tests need `MONGO_URI` in `Backend/.env`. They use throw-away databases whose names start with
+`<DB_NAME>_test` and drop them afterwards. If `SMTP_HOST` is set, the tests may send real email, so leave it unset
+when running them.
 
 ## Exploring the app
 
@@ -77,7 +85,7 @@ Administrators use the same `/login` page. After the password, they are asked fo
 authenticator app, and only then do they get a session (15 minutes) and the administrator portal.
 
 ### Adding administrators
-1. The root administrator opens **Admin portal → Invite administrators** (`/admin/invites`) and enters an email
+1. The root administrator opens **Admin portal → Administrators** (`/admin/administrators`) and enters an email
    address that has no Parts Market account yet.
 2. The invitee receives a link (`/accept-invite#token=...`) that works once and expires in 48 hours. Without SMTP
    set up, the link is printed in the API terminal; for local demos `INVITE_LINK_IN_RESPONSE=true` also shows it on
@@ -138,6 +146,7 @@ All responses are JSON. Errors use `{ "error": "message" }`, plus `details` (fie
 | GET / POST | `/api/admin/invites` | **Root only.** List invitations / invite `{ email }` |
 | POST / DELETE | `/api/admin/invites/:id/resend`, `/api/admin/invites/:id` | **Root only.** New link / revoke |
 | GET | `/api/admin/audit-logs?action=&page=&limit=` | **Admin only.** Audit trail (read-only) |
+| GET | `/api/admin/audit-logs/actions` | **Admin only.** Action names present in the audit log, for filtering |
 | POST | `/api/invites/lookup`, `/enroll`, `/accept` | Public, behind an invitation link: invited email / authenticator QR code / create the account `{ token, name, password, code }` |
 | GET | `/api/admin/listings?status=`, `/api/admin/listings/pending-count` | **Admin only.** All listings with their seller / number waiting for review |
 | PATCH / DELETE | `/api/admin/listings/:id` | **Admin only.** Edit, moderate (`status`; `rejected` needs a `reason` the seller sees as `moderationNote`) or delete any listing |
